@@ -112,7 +112,7 @@ Singleton {
     }
 
     Connections {
-        target: SleepService
+        target: SessionService
 
         function onResumed() {
             root.refresh();

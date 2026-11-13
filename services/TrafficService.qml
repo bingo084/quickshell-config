@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services
 
 Singleton {
     id: root
@@ -110,7 +111,7 @@ Singleton {
     }
 
     Connections {
-        target: SleepService
+        target: SessionService
         function onResumed() {
             root.previous = null;
             root.history = [];

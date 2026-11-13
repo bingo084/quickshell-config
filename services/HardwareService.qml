@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.components
+import qs.services
 
 Singleton {
     id: root
@@ -61,7 +62,7 @@ Singleton {
     }
 
     Connections {
-        target: SleepService
+        target: SessionService
         function onResumed() {
             uptimeFile.reload();
             root.cpu.resume();
