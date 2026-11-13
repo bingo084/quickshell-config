@@ -7,7 +7,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    function run(command: list<string>): var {
+    function run(command: list<string>, successCodes = [0]): var {
         if (command.length === 0)
             return Promise.reject(new Error("Command is empty."));
         return new Promise((resolve, reject) => {
@@ -19,6 +19,12 @@ Singleton {
                 }
             });
             process.running = true;
+        }).then(result => {
+            if (!successCodes.includes(result.exitCode)) {
+                const detail = result.stderr.trim();
+                throw new Error(`${command[0]} failed (exit ${result.exitCode})${detail ? ": " + detail : ""}`);
+            }
+            return result;
         });
     }
 

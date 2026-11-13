@@ -29,9 +29,9 @@ Singleton {
     }
 
     Component.onCompleted: {
-        CommandService.run(["find", Quickshell.shellPath("assets"), "-type", "f", "-name", "*.svg"]).then(result => {
-            if (result.exitCode !== 0)
-                console.warn("Icon scan failed (exit " + result.exitCode + "):", result.stderr.trim());
+        CommandService.run(["find", Quickshell.shellPath("assets"), "-type", "f", "-name", "*.svg"], [0, 1]).then(result => {
+            if (result.exitCode === 1)
+                console.warn("Icon scan failed:", result.stderr.trim());
             const files = {};
             const assetsPath = Quickshell.shellPath("assets") + "/";
             for (const path of result.stdout.trim().split("\n")) {

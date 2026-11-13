@@ -61,10 +61,7 @@ Singleton {
             return;
         }
         coverLoading = true;
-        const ready = remote ? CommandService.run(["curl", "-fLsS", "--max-time", "15", "--create-dirs", "--output", file, url]).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error("Cover download failed: " + result.stderr.trim());
-        }) : Promise.resolve();
+        const ready = remote ? CommandService.run(["curl", "-fLsS", "--max-time", "15", "--create-dirs", "--output", file, url]) : Promise.resolve();
         ready.then(() => {
             if (root.artwork !== url)
                 return null;
@@ -74,8 +71,6 @@ Singleton {
         }).then(result => {
             if (!result || root.artwork !== url)
                 return;
-            if (result.exitCode !== 0)
-                throw new Error("Media color generation failed: " + result.stderr.trim());
             const primary = JSON.parse(result.stdout).colors.primary;
             root.coverColors = {
                 light: primary.light.color,

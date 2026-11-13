@@ -30,8 +30,6 @@ Singleton {
 
     function queryDetails(device: NetworkDevice): var {
         return CommandService.run(["env", "LC_ALL=C", "nmcli", "--terse", "--escape", "no", "--fields", "GENERAL.CON-UUID,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,AP.IN-USE,AP.SECURITY", "device", "show", device.name]).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error(result.stderr.trim());
             const details = parseDetails(result.stdout);
             const active = Object.keys(details).find(key => key.endsWith(".IN-USE") && details[key][0] === "*");
             if (active)
@@ -44,10 +42,7 @@ Singleton {
         const command = ["nmcli", "device", "wifi", "rescan", "ifname", adapter.name];
         if (ssid !== "")
             command.push("ssid", ssid);
-        return CommandService.run(command).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error(result.stderr.trim());
-        });
+        return CommandService.run(command);
     }
 
     function queryShare(network: WifiNetwork, profile): var {
@@ -55,8 +50,6 @@ Singleton {
         const secured = usesPassword(network);
         const hidden = profile?.read()?.["802-11-wireless"]?.hidden ?? false;
         const password = secured ? CommandService.run(["nmcli", "--show-secrets", "--escape", "no", "--get-values", "802-11-wireless-security.psk", "connection", "show", "uuid", profile.uuid]).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error("Could not read the saved Wi-Fi password.");
             const password = result.stdout.replace(/\n$/, "");
             if (password === "")
                 throw new Error("No saved password is available for this network.");
@@ -66,8 +59,6 @@ Singleton {
             const escape = value => /^[0-9a-f]+$/i.test(value) ? '"' + value + '"' : value.replace(/[\\;,:\"]/g, "\\$&");
             const content = `WIFI:T:${secured ? "WPA" : "nopass"};S:${escape(name)};P:${escape(password)};H:${hidden};;`;
             return CommandService.run(["qrencode", "--type", "SVG", "--level", "M", "--output", "-", content]).then(result => {
-                if (result.exitCode !== 0)
-                    throw new Error("Could not generate the Wi-Fi QR code.");
                 return {
                     password,
                     image: "data:image/svg+xml," + encodeURIComponent(result.stdout)
@@ -119,8 +110,6 @@ Singleton {
         return request.then(result => {
             if (root.wifiRequest !== request)
                 return;
-            if (result.exitCode !== 0)
-                throw new Error(result.stderr.trim());
             root.wifiLink = parseWifiLink(result.stdout);
             root.wifiRequest = null;
         }).catch(error => {

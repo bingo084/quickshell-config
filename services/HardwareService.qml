@@ -103,16 +103,12 @@ Singleton {
                     done
                 done
             `]).then(result => {
-                if (result.exitCode !== 0)
-                    throw new Error("exit " + result.exitCode + ": " + result.stderr.trim());
                 cpuTemperatureFile.path = result.stdout.trim();
             }).catch(error => console.warn("CPU temperature discovery failed:", error.message));
         }
 
         function readInfo() {
             CommandService.run(["env", "LC_ALL=C", "lscpu", "--json", "--extended=MODELNAME,CORE,SOCKET"]).then(result => {
-                if (result.exitCode !== 0)
-                    throw new Error("exit " + result.exitCode + ": " + result.stderr.trim());
                 const cpus = JSON.parse(result.stdout).cpus;
                 if (cpus.length === 0)
                     throw new Error("No CPU information");
@@ -326,8 +322,6 @@ Singleton {
 
         function readInfo() {
             CommandService.run(["udevadm", "info", "--query=all", "--path=/sys/devices/virtual/dmi/id", "--json=short"]).then(result => {
-                if (result.exitCode !== 0)
-                    throw new Error("exit " + result.exitCode + ": " + result.stderr.trim());
                 const properties = JSON.parse(result.stdout);
                 const slots = Object.keys(properties).filter(key => /^MEMORY_DEVICE_\d+_SIZE$/.test(key) && Number(properties[key]) > 0).map(key => key.slice(0, -5));
                 memoryState.info = {
@@ -454,8 +448,6 @@ Singleton {
 
         function readInfo() {
             CommandService.run(["lsblk", "--json", "--list", "--output", "NAME,PKNAME,PATH,MODEL,TRAN,FSTYPE,MOUNTPOINTS"]).then(result => {
-                if (result.exitCode !== 0)
-                    throw new Error("exit " + result.exitCode + ": " + result.stderr.trim());
                 const devices = JSON.parse(result.stdout).blockdevices;
                 diskIoState.info = devices;
             }).catch(error => {
@@ -472,8 +464,6 @@ Singleton {
                     printf "%s\\n" "\${device##*/}"
                 done
             `]).then(result => {
-                if (result.exitCode !== 0)
-                    throw new Error("exit " + result.exitCode + ": " + result.stderr.trim());
                 diskIoState.devices = result.stdout.trim().split("\n").filter(Boolean);
                 diskIoFile.previous = null;
                 diskIoFile.reload();

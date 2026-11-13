@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.components
+import qs.services
 
 Singleton {
     id: root
@@ -102,9 +103,7 @@ Singleton {
             return true;
         }
         switching = true;
-        CommandService.run(["pactl", node.type === PwNodeType.AudioSource ? "set-source-port" : "set-sink-port", node.name, port.name]).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error("exit " + result.exitCode + ": " + result.stderr.trim());
+        CommandService.run(["pactl", node.type === PwNodeType.AudioSource ? "set-source-port" : "set-sink-port", node.name, port.name]).then(() => {
             root.setDevice(node);
             root.refreshPorts();
         }).catch(error => {

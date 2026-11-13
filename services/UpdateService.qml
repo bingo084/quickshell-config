@@ -83,11 +83,10 @@ Singleton {
 
     function refreshSource(source: string, command: list<string>, emptyExitCode: int): var {
         const key = source.toLowerCase();
-        return CommandService.run(command).then(result => {
+        return CommandService.run(command, [0, emptyExitCode]).then(result => {
             const text = result.stdout.trim();
             const stderr = result.stderr.trim();
-            const noUpdates = result.exitCode === emptyExitCode && text === "" && stderr === "";
-            if (result.exitCode !== 0 && !noUpdates)
+            if (result.exitCode === emptyExitCode && (text !== "" || stderr !== ""))
                 throw new Error(source + " updates query failed (exit " + result.exitCode + "): " + stderr);
             state[key] = {
                 packages: parsePackages(text, source),
@@ -130,8 +129,6 @@ Singleton {
             return Promise.resolve();
         }
         return CommandService.run(["env", "LC_ALL=C", "pacman", "-Qi"].concat(names)).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error("Package URL query failed: " + result.stderr.trim());
             const websites = {};
             for (const record of result.stdout.split(/\n\s*\n/)) {
                 const name = record.match(/^Name\s*:\s*(\S+)/m)?.[1];
@@ -157,8 +154,6 @@ Singleton {
 
     function readBuildDate() {
         return CommandService.run(["sh", "-c", "awk '/^%BUILDDATE%$/ { getline; if ($0 > latest) latest = $0 } END { printf \"%.0f\\n\", latest }' /var/lib/pacman/local/*/desc"]).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error("Arch news package query failed: " + result.stderr.trim());
             return Number(result.stdout.trim()) * 1000;
         });
     }

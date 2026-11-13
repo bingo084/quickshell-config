@@ -18,8 +18,6 @@ Singleton {
 
     Component.onCompleted: {
         CommandService.run(["brightnessctl", "-c", "backlight", "-m"]).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error("brightnessctl query failed (exit " + result.exitCode + "): " + result.stderr.trim());
             const text = result.stdout.trim();
             const fields = text.split("\n")[0].split(",");
             if (fields.length < 5 || fields[0] === "")
@@ -27,8 +25,6 @@ Singleton {
             root.device = fields[0];
             return CommandService.run(["readlink", "-f", `/sys/class/backlight/${root.device}`]);
         }).then(result => {
-            if (result.exitCode !== 0)
-                throw new Error("backlight path query failed (exit " + result.exitCode + "): " + result.stderr.trim());
             const path = result.stdout.trim();
             const match = path.match(/\/card\d+-([^/]+)\//);
             if (!match)
