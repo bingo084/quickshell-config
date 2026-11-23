@@ -5,9 +5,11 @@ import Quickshell
 import Quickshell.Wayland
 import qs.components
 import qs.config
+import qs.services
 import qs.widgets
 
 ShellRoot {
+    IdleActionService {}
     Osd {}
     Notifications {}
 
@@ -73,7 +75,7 @@ ShellRoot {
                 Hardware {}
                 Network {}
                 Bluetooth {}
-                Inhibit {}
+                Idle {}
                 Audio {}
                 Brightness {
                     screen: bar.modelData
