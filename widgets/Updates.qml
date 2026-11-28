@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import qs.components
 import qs.config
 import qs.services
@@ -94,6 +95,27 @@ BarButton {
                     updatedAt: UpdateService.updatedAt
                     refreshing: UpdateService.checking
                     onRefreshRequested: UpdateService.refresh()
+                }
+                Button {
+                    visible: UpdateService.count > 0
+                    enabled: !UpdateService.checking
+                    text: "Summarize updates in ChatGPT"
+                    onClicked: {
+                        const prompt = UpdateService.summaryPrompt();
+                        Quickshell.clipboardText = prompt;
+                        const chat = "https://chatgpt.com/";
+                        const url = chat + "?q=" + encodeURIComponent(prompt) + "&hints=search";
+                        popup.closeAll();
+                        Qt.openUrlExternally(url.length <= 8000 ? url : chat);
+                    }
+
+                    iconName: "tool-magic-symbolic"
+                    icon.width: 14
+                    icon.height: 14
+                    icon.color: Theme.textSecondary
+                    display: AbstractButton.IconOnly
+
+                    tooltip.text: text + "\nCopies the prompt to the clipboard"
                 }
                 Button {
                     visible: UpdateService.count > 0

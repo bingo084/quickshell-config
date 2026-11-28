@@ -178,6 +178,21 @@ Singleton {
             installer.running = true;
     }
 
+    function summaryPrompt(): string {
+        const sections = ["Official", "AUR"].map(source => {
+            const updates = root.packages.filter(pkg => pkg.source === source).map(pkg => `${pkg.name} ${pkg.oldVersion} ${pkg.newVersion}`);
+            return updates.length ? source + ":\n" + updates.join("\n") : "";
+        }).filter(Boolean);
+        return [
+            "Research the pending Arch Linux updates below and summarize them in Simplified Chinese.",
+            "Check upstream release notes or commits and relevant Arch or AUR packaging changes. Cover only changes after the installed version through the target version.",
+            "Interpret Arch epoch and pkgrel separately from the upstream version. For pkgrel-only bumps, check what changed in packaging. For Git snapshots, use the available commit refs and state when the exact range cannot be verified.",
+            "Start with any manual steps, breaking changes or security fixes. Highlight user-visible changes. Group routine updates and say when reliable notes are missing. Link to the primary source for each finding.",
+            "Each row lists the package, installed version, and target version.",
+            ...sections
+        ].join("\n\n");
+    }
+
     function link(name: string): string {
         const url = root.links[name];
         if (url)
