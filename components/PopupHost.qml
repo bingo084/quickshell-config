@@ -57,7 +57,7 @@ PopupWindow {
         }
     }
 
-    function open(popup: Popup, anchorItem = popup.anchorItem) {
+    function open(popup: Popup, anchorItem: Item) {
         const previous = activePopup;
         if (previous !== null && previous.anchorItem?.QsWindow.window !== anchorItem.QsWindow.window)
             root.visible = false;
