@@ -70,7 +70,8 @@ Scope {
         });
         locking = request;
         lockTimeout.restart();
-        Quickshell.execDetached(["hyprlock"]);
+        // Let the locker survive a restart of the Bar's systemd service.
+        Quickshell.execDetached(["niri", "msg", "action", "spawn", "--", "qs", "--no-duplicate", "--path", Quickshell.shellPath("lock/shell.qml")]);
         return request.promise;
     }
 
