@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import qs.config
@@ -108,24 +107,9 @@ Item {
         visible: opacity > 0
         enabled: root.expanded
         spacing: 6
-        Text {
+        NotificationHeading {
             Layout.fillWidth: true
             text: root.appName
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
-            color: "white"
-            style: Text.Outline
-            styleColor: "#40000000"
-            elide: Text.ElideRight
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: "#99000000"
-                blurMax: 8
-                shadowBlur: 0.5
-                shadowHorizontalOffset: 0
-                shadowVerticalOffset: 1
-            }
         }
         NotificationButton {
             id: showLess

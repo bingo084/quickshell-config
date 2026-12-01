@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import qs.components
@@ -103,22 +102,8 @@ Popup {
                     tooltip.text: "Back to notifications"
                     onClicked: root.showingHistory = false
                 }
-                Text {
+                NotificationHeading {
                     text: root.showingHistory ? "History" : "Notifications"
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    color: "white"
-                    style: Text.Outline
-                    styleColor: "#40000000"
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        shadowEnabled: true
-                        shadowColor: "#99000000"
-                        blurMax: 8
-                        shadowBlur: 0.5
-                        shadowHorizontalOffset: 0
-                        shadowVerticalOffset: 1
-                    }
                 }
                 Item {
                     Layout.fillWidth: true
