@@ -98,7 +98,7 @@ Popup {
     content: TrayMenuPage {
         id: menuPage
         menuHandle: root.handle
-        maximumHeight: Math.max(0, PopupHost.height - 2 * PopupHost.card.inset)
+        maximumHeight: root.availableHeight
         onSelected: (entry, row) => root.select(0, entry, row)
         onHovered: (entry, row) => root.hover(0, entry, row)
         onEntered: root.enter(0)
@@ -162,7 +162,7 @@ Popup {
 
                 margin: PopupHost.card.inset
                 contentInsideBorder: false
-                implicitWidth: Math.max(120, Math.min(320, child.implicitWidth + 2 * margin))
+                implicitWidth: Math.min(scene.width, Math.max(120, Math.min(320, child.implicitWidth + 2 * margin)))
                 radius: PopupHost.card.radius
                 color: PopupHost.card.color
                 border.width: 1

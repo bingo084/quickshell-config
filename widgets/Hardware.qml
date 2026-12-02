@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import qs.components
@@ -68,7 +70,9 @@ BarButton {
             id: panelLoader
             // Keep the panel alive while PopupHost captures the closing frame.
             active: PopupHost.activePopup === popup
-            sourceComponent: HardwarePanel {}
+            sourceComponent: HardwarePanel {
+                maximumHeight: popup.availableHeight
+            }
         }
     }
 }

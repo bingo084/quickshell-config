@@ -48,10 +48,12 @@ Popup {
 
     ColumnLayout {
         ColumnLayout {
+            id: mainPage
             spacing: 10
             visible: root.page === ""
 
             RowLayout {
+                id: mainHeader
                 Layout.leftMargin: 6
 
                 Text {
@@ -75,6 +77,7 @@ Popup {
 
             VolumeScroll {
                 id: mainViewport
+                Layout.maximumHeight: Math.max(0, root.availableHeight - mainHeader.implicitHeight - mainPage.spacing)
                 spacing: 10
 
                 DeviceSection {
@@ -129,51 +132,58 @@ Popup {
         }
 
         ColumnLayout {
+            id: pickerPage
             spacing: 10
             visible: root.page !== ""
 
-            RowLayout {
-                Button {
-                    size: root.controlSize
-                    radius: height / 2
-                    iconName: "go-previous-symbolic"
-                    tooltip.text: "Back to Audio"
-                    onClicked: root.page = ""
+            ColumnLayout {
+                id: pickerHeader
+                spacing: pickerPage.spacing
+
+                RowLayout {
+                    Button {
+                        size: root.controlSize
+                        radius: height / 2
+                        iconName: "go-previous-symbolic"
+                        tooltip.text: "Back to Audio"
+                        onClicked: root.page = ""
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.page === "input" ? "Input" : "Output"
+                        font.pixelSize: 14
+                        font.weight: Font.DemiBold
+                        color: Theme.textPrimary
+                    }
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: root.page === "input" ? "Input" : "Output"
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                    color: Theme.textPrimary
+                    Layout.leftMargin: selectedVolume.leftMargin
+                    Layout.rightMargin: selectedVolume.rightMargin
+                    readonly property var port: AudioService.activePort(root.selectedNode)
+                    text: port?.description || root.selectedNode?.description || root.selectedNode?.nickname || root.selectedNode?.name || "No device"
+                    color: Theme.textSecondary
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
                 }
-            }
-            Text {
-                Layout.fillWidth: true
-                Layout.leftMargin: selectedVolume.leftMargin
-                Layout.rightMargin: selectedVolume.rightMargin
-                readonly property var port: AudioService.activePort(root.selectedNode)
-                text: port?.description || root.selectedNode?.description || root.selectedNode?.nickname || root.selectedNode?.name || "No device"
-                color: Theme.textSecondary
-                font.pixelSize: 12
-                elide: Text.ElideRight
-            }
-            VolumeRow {
-                id: selectedVolume
-                node: root.selectedNode
-                controlSize: root.controlSize
-            }
-            Separator {}
-            Text {
-                Layout.fillWidth: true
-                visible: root.selectionError !== ""
-                text: root.selectionError
-                color: Theme.critical
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
+                VolumeRow {
+                    id: selectedVolume
+                    node: root.selectedNode
+                    controlSize: root.controlSize
+                }
+                Separator {}
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.selectionError !== ""
+                    text: root.selectionError
+                    color: Theme.critical
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
             }
             DevicePicker {
                 id: picker
+                Layout.maximumHeight: Math.max(0, root.availableHeight - pickerHeader.implicitHeight - pickerPage.spacing)
                 devices: root.page === "input" ? AudioService.sources : AudioService.sinks
                 onChosen: (node, port) => root.chooseDevice(node, port)
             }

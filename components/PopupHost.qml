@@ -50,6 +50,7 @@ PopupWindow {
     }
 
     onClosed: root.release()
+    onWidthChanged: Qt.callLater(background.updateGeometry)
     onPhaseChanged: {
         if (phase === PopupHost.Open || phase === PopupHost.Closing) {
             surfaceFade.to = phase === PopupHost.Open ? 1 : 0;
@@ -175,8 +176,9 @@ PopupWindow {
                 if (!popup?.ready)
                     return;
                 margin = popup.contentMargin;
-                const width = popup.preferredWidth > 0 ? popup.preferredWidth : contentWrapper.implicitWidth + 2 * inset;
-                implicitWidth = Math.max(popup.minimumWidth, Math.min(popup.maximumWidth, width));
+                const preferred = popup.preferredWidth > 0 ? popup.preferredWidth : contentWrapper.implicitWidth + 2 * inset;
+                const requested = Math.max(popup.minimumWidth, Math.min(popup.maximumWidth, preferred));
+                implicitWidth = root.width > 0 ? Math.min(requested, root.width) : requested;
                 implicitHeight = contentWrapper.implicitHeight + 2 * inset;
             }
 
@@ -184,7 +186,7 @@ PopupWindow {
                 id: contentWrapper
                 x: background.inset
                 y: x
-                width: background.width - 2 * x
+                width: Math.max(0, background.width - 2 * x)
                 child: root.activePopup?.content ?? null
                 onChildChanged: Qt.callLater(background.updateGeometry)
                 onImplicitWidthChanged: Qt.callLater(background.updateGeometry)

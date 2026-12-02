@@ -7,7 +7,7 @@ import qs.components
 import qs.config
 import qs.services
 
-ColumnLayout {
+Flickable {
     id: root
     property int selected: -1
     readonly property var metric: selected < 0 ? null : metrics[selected]
@@ -74,6 +74,8 @@ ColumnLayout {
     spacing: 12
 
     onSelectedChanged: {
+        cancelFlick();
+        contentY = originY;
         if (selected === 3)
             NetworkService.refreshWifiLink();
     }
@@ -133,7 +135,8 @@ ColumnLayout {
     }
 
     GridLayout {
-        columns: 2
+        Layout.fillWidth: true
+        columns: root.width >= 400 ? 2 : 1
         rowSpacing: 12
         columnSpacing: 12
         visible: root.selected < 0
@@ -202,6 +205,7 @@ ColumnLayout {
     }
 
     ColumnLayout {
+        Layout.fillWidth: true
         spacing: 12
         visible: root.selected >= 0
 

@@ -15,6 +15,9 @@ Scope {
     property list<Region> regions
     property bool ready: true
     readonly property bool visible: PopupHost.activePopup === root && PopupHost.opened
+    readonly property real availableHeight: PopupHost.height > 0
+        ? Math.max(0, PopupHost.height - topMargin - 2 * (contentMargin + (backgroundVisible ? 1 : 0)))
+        : Infinity
 
     function open(anchorItem = root.anchorItem) {
         PopupHost.open(root, anchorItem);
