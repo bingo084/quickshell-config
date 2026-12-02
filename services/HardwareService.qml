@@ -220,6 +220,7 @@ Singleton {
 
     readonly property var gpu: Scope {
         id: gpuState
+        property string pciId
         property string model
         property var sample: null
         readonly property real usage: (sample?.usage ?? 0) / 100
@@ -265,17 +266,36 @@ Singleton {
         }
 
         function refresh() {
-            gpuQuery.run();
+            if (pciId)
+                runtimeStatus.reload();
+            else
+                record();
         }
 
         function resume() {
+            gpuQuery.targetId = "";
+            pciId = "";
             sample = null;
             history = [];
-            refresh();
+            gpuDiscovery.run();
+        }
+
+        function forgetDevice() {
+            gpuQuery.targetId = "";
+            pciId = "";
+            model = "";
+            sample = null;
+        }
+
+        Timer {
+            interval: 30000
+            running: gpuState.pciId === ""
+            repeat: true
+            onTriggered: gpuDiscovery.run()
         }
 
         Process {
-            id: gpuQuery
+            id: gpuDiscovery
             skipIfRunning: true
             running: true
             command: ["sh", "-c", `
@@ -285,11 +305,43 @@ Singleton {
                     [ "$vendor" = 0x10de ] || continue
                     read -r class < "$device/class" || continue
                     case "$class" in 0x03*) ;; *) continue ;; esac
-                    read -r state < "$device/power/runtime_status" || exit 0
-                    [ "$state" = active ] || exit 0
-                    exec nvidia-smi -i "\${device##*/}" --query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,clocks.current.graphics --format=csv,noheader,nounits
+                    [ -r "$device/power/runtime_status" ] || continue
+                    printf "%s\\n" "\${device##*/}"
+                    break
                 done
             `]
+            stdout: StdioCollector {
+                id: discoveryOutput
+            }
+            onExited: exitCode => {
+                gpuState.pciId = exitCode === 0 ? discoveryOutput.text.trim() : "";
+                if (!gpuState.pciId)
+                    gpuState.model = "";
+            }
+        }
+
+        FileView {
+            id: runtimeStatus
+            path: gpuState.pciId ? "/sys/bus/pci/devices/" + gpuState.pciId + "/power/runtime_status" : ""
+            printErrors: false
+            onLoaded: {
+                if (!gpuState.pciId || gpuQuery.running)
+                    return;
+                if (text().trim() === "active") {
+                    gpuQuery.targetId = gpuState.pciId;
+                    gpuQuery.run();
+                } else {
+                    gpuState.sample = null;
+                    gpuState.record();
+                }
+            }
+            onLoadFailed: gpuState.forgetDevice()
+        }
+
+        Process {
+            id: gpuQuery
+            property string targetId
+            command: ["nvidia-smi", "-i", targetId, "--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,clocks.current.graphics", "--format=csv,noheader,nounits"]
             stdout: StdioCollector {
                 id: gpuOutput
             }
@@ -297,6 +349,9 @@ Singleton {
                 id: gpuErrors
             }
             onExited: exitCode => {
+                if (!targetId || targetId !== gpuState.pciId)
+                    return;
+                targetId = "";
                 if (exitCode === 0)
                     gpuState.parse(gpuOutput.text);
                 else {
@@ -304,6 +359,11 @@ Singleton {
                     console.warn("GPU query failed (exit " + exitCode + "):", gpuErrors.text.trim());
                 }
                 gpuState.record();
+            }
+            // FailedToStart changes running without emitting exited.
+            onRunningChanged: {
+                if (!running && targetId)
+                    gpuState.forgetDevice();
             }
         }
     }
