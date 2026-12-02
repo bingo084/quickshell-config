@@ -142,10 +142,9 @@ BarButton {
                 readonly property int nameWidth: {
                     let width = 0;
                     for (const pkg of UpdateService.packages) {
-                        const level = UpdateService.updateLevel(pkg.oldVersion, pkg.newVersion);
-                        const metrics = level === "normal" ? regularMetrics : demiBoldMetrics;
+                        const metrics = pkg.level === "normal" ? regularMetrics : demiBoldMetrics;
                         let nameWidth = metrics.advanceWidth(pkg.name);
-                        if (UpdateService.importantPackages.includes(pkg.name))
+                        if (pkg.important)
                             nameWidth += regularMetrics.advanceWidth("★") + 8;
                         width = Math.max(width, nameWidth);
                     }
@@ -241,7 +240,6 @@ BarButton {
                 delegate: RowLayout {
                     id: packageRow
                     required property var modelData
-                    readonly property string updateLevel: UpdateService.updateLevel(modelData.oldVersion, modelData.newVersion)
 
                     width: packageList.contentWidth
                     height: 24
@@ -253,8 +251,8 @@ BarButton {
                         rightPadding: marker.visible ? marker.width + packageRow.spacing : 0
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
-                        font.weight: packageRow.updateLevel !== "normal" ? Font.DemiBold : Font.Normal
-                        color: packageRow.updateLevel === "major" ? Theme.critical : Theme.textPrimary
+                        font.weight: packageRow.modelData.level === "normal" ? Font.Normal : Font.DemiBold
+                        color: packageRow.modelData.level === "major" ? Theme.critical : Theme.textPrimary
                         text: packageRow.modelData.name
                         url: UpdateService.link(packageRow.modelData.name)
                         tooltip.atCursor: true
@@ -264,7 +262,7 @@ BarButton {
                             x: Math.min(Math.ceil(packageName.contentWidth) + packageRow.spacing, packageName.width - width)
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.ceil(implicitWidth)
-                            visible: UpdateService.importantPackages.includes(packageRow.modelData.name)
+                            visible: packageRow.modelData.important
                             text: "★"
                             color: Theme.textSecondary
                         }

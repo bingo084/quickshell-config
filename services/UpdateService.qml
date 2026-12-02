@@ -116,7 +116,9 @@ Singleton {
                 name,
                 oldVersion,
                 newVersion,
-                source
+                source,
+                level: updateLevel(oldVersion, newVersion),
+                important: importantPackages.includes(name)
             });
         }
         return packages;
