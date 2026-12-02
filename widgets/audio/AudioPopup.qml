@@ -13,8 +13,14 @@ Popup {
     readonly property int controlSize: 32
     property string page: ""
     readonly property PwNode selectedNode: page === "input" ? AudioService.source : AudioService.sink
+    property var selection: null
+    property string selectionError: ""
 
     preferredWidth: 360
+    onPageChanged: {
+        selection = null;
+        selectionError = "";
+    }
     onVisibleChanged: {
         if (visible) {
             page = "";
@@ -25,6 +31,19 @@ Popup {
     function openPicker(page: string) {
         picker.contentY = 0;
         root.page = page;
+    }
+
+    function chooseDevice(node: PwNode, port: var) {
+        selectionError = "";
+        const request = AudioService.selectDevice(node, port);
+        selection = request;
+        request.then(() => {
+            if (root.visible && root.selection === request)
+                root.page = "";
+        }, error => {
+            if (root.visible && root.selection === request)
+                root.selectionError = error.message;
+        });
     }
 
     ColumnLayout {
@@ -145,10 +164,18 @@ Popup {
                 controlSize: root.controlSize
             }
             Separator {}
+            Text {
+                Layout.fillWidth: true
+                visible: root.selectionError !== ""
+                text: root.selectionError
+                color: Theme.critical
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
             DevicePicker {
                 id: picker
                 devices: root.page === "input" ? AudioService.sources : AudioService.sinks
-                onSelected: root.page = ""
+                onChosen: (node, port) => root.chooseDevice(node, port)
             }
         }
     }

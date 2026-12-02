@@ -87,31 +87,32 @@ Singleton {
     }
 
     function setDevice(node) {
-        if (!node)
-            return;
-        if (node.type === PwNodeType.AudioSource)
+        if (sources.includes(node))
             Pipewire.preferredDefaultAudioSource = node;
-        else
+        else if (sinks.includes(node))
             Pipewire.preferredDefaultAudioSink = node;
+        else
+            throw new Error("Device is no longer available.");
     }
 
-    function selectDevice(node, port): bool {
-        if (!node || port?.availability === "not available" || switching)
-            return false;
-        if (!port || port.name === activePort(node)?.name) {
-            setDevice(node);
-            return true;
-        }
+    function selectDevice(node, port): var {
+        if (!node)
+            return Promise.reject(new Error("Device is no longer available."));
+        if (port?.availability === "not available")
+            return Promise.reject(new Error("Port is unavailable."));
+        if (switching)
+            return Promise.reject(new Error("Another port switch is in progress."));
+        if (!port || port.name === activePort(node)?.name)
+            return Promise.resolve().then(() => root.setDevice(node));
         switching = true;
-        CommandService.run(["pactl", node.type === PwNodeType.AudioSource ? "set-source-port" : "set-sink-port", node.name, port.name]).then(() => {
+        return CommandService.run(["pactl", node.type === PwNodeType.AudioSource ? "set-source-port" : "set-sink-port", node.name, port.name]).then(() => {
+            root.switching = false;
             root.setDevice(node);
             root.refreshPorts();
-        }).catch(error => {
-            console.warn("Audio port switch failed:", error.message);
-        }).then(() => {
+        }, error => {
             root.switching = false;
+            throw error;
         });
-        return true;
     }
 
     function refreshPorts() {

@@ -11,7 +11,9 @@ import qs.services
 Flickable {
     id: root
     required property list<PwNode> devices
-    signal selected
+    signal chosen(node: PwNode, port: var)
+
+    enabled: !AudioService.switching
 
     Repeater {
         model: root.devices
@@ -27,8 +29,8 @@ Flickable {
                 Layout.fillWidth: true
                 padding: 6
                 onClicked: {
-                    if (group.ports.length === 0 && AudioService.selectDevice(group.modelData, null))
-                        root.selected();
+                    if (group.ports.length === 0)
+                        root.chosen(group.modelData, null);
                 }
                 contentItem: RowLayout {
                     spacing: 6
@@ -83,10 +85,7 @@ Flickable {
                         text: modelData.description
                         tooltip.enabled: portName.truncated
                         tooltip.text: text
-                        onClicked: {
-                            if (AudioService.selectDevice(group.modelData, modelData))
-                                root.selected();
-                        }
+                        onClicked: root.chosen(group.modelData, modelData)
 
                         contentItem: RowLayout {
                             spacing: 6
@@ -104,7 +103,7 @@ Flickable {
                                 elide: Text.ElideRight
                             }
                             Text {
-                                visible: !entry.enabled
+                                visible: entry.modelData.availability === "not available"
                                 text: "Unavailable"
                                 font.pixelSize: 10
                                 color: Theme.textSecondary
