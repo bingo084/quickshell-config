@@ -138,9 +138,17 @@ Singleton {
             urgency: notification.urgency,
             receivedAt
         };
-        if (record.stored && Object.keys(snapshot).every(key => snapshot[key] === record.snapshot[key]))
+        if (record.stored && !notification.transient && Object.keys(snapshot).every(key => snapshot[key] === record.snapshot[key]))
             return;
         record.snapshot = snapshot;
+        if (notification.transient) {
+            if (record.stored) {
+                records.splice(records.indexOf(record), 1);
+                record.stored = false;
+                Qt.callLater(save);
+            }
+            return;
+        }
         if (!record.stored) {
             records.push(record);
             record.stored = true;
@@ -370,6 +378,9 @@ Singleton {
                     Qt.callLater(record.refresh);
                 }
                 function onHintsChanged() {
+                    Qt.callLater(record.refresh);
+                }
+                function onTransientChanged() {
                     Qt.callLater(record.refresh);
                 }
                 function onAppNameChanged() {
