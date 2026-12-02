@@ -182,7 +182,7 @@ Singleton {
                 break;
             }
         }
-        syncGroups();
+        Qt.callLater(syncGroups);
         record.release();
     }
 
@@ -308,8 +308,7 @@ Singleton {
     }
 
     function clear() {
-        while (notificationModel.count > 0)
-            dismiss(notificationModel.get(0).record);
+        clearGroup(notificationModel);
     }
 
     function clearGroup(entries) {
