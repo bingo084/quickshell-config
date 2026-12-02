@@ -59,12 +59,16 @@ BarButton {
         anchorItem: root
         preferredWidth: 480
         onVisibleChanged: {
-            if (visible)
+            const panel = panelLoader.item as HardwarePanel;
+            if (visible && panel)
                 panel.selected = -1;
         }
 
-        HardwarePanel {
-            id: panel
+        Loader {
+            id: panelLoader
+            // Keep the panel alive while PopupHost captures the closing frame.
+            active: PopupHost.activePopup === popup
+            sourceComponent: HardwarePanel {}
         }
     }
 }

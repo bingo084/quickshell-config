@@ -17,7 +17,7 @@ ColumnLayout {
             level: HardwareService.cpu.level,
             value: HardwareService.cpu.valid ? Math.round(HardwareService.cpu.usage * 100) + "%" : "—",
             readings: [],
-            series: [HardwareService.cpu.history],
+            history: HardwareService.cpu.history,
             maximum: 100,
             statistics: [["Average", HardwareService.cpu.stats ? Math.round(HardwareService.cpu.stats.average) + "%" : "—"], ["Peak", HardwareService.cpu.stats ? Math.round(HardwareService.cpu.stats.peak) + "%" : "—"]],
             details: [["Model", HardwareService.cpu.info?.model || "—"], ["Cores / threads", HardwareService.cpu.info ? `${HardwareService.cpu.info.cores ?? "—"} / ${HardwareService.cpu.info.threads}` : "—"], ["Average clock", HardwareService.cpu.clock >= 0 ? (HardwareService.cpu.clock / 1000).toFixed(2) + " GHz" : "—"], ["Load (1 / 5 / 15m)", HardwareService.cpu.loadAverage.map(value => value.toFixed(2)).join(" / ") || "—"]]
@@ -27,7 +27,7 @@ ColumnLayout {
             level: HardwareService.gpu.level,
             value: HardwareService.gpu.valid ? Math.round(HardwareService.gpu.usage * 100) + "%" : "—",
             readings: [],
-            series: [HardwareService.gpu.history],
+            history: HardwareService.gpu.history,
             statistics: [["Average", HardwareService.gpu.stats ? Math.round(HardwareService.gpu.stats.average) + "%" : "—"], ["Peak", HardwareService.gpu.stats ? Math.round(HardwareService.gpu.stats.peak) + "%" : "—"]],
             details: [["Model", HardwareService.gpu.model || "—"], ["VRAM", HardwareService.gpu.sample?.memoryUsed != null && HardwareService.gpu.sample?.memoryTotal != null ? root.capacity(true, HardwareService.gpu.sample.memoryUsed, HardwareService.gpu.sample.memoryTotal) : "—"], ["Clock speed", HardwareService.gpu.sample?.clock != null ? Math.round(HardwareService.gpu.sample.clock) + " MHz" : "—"]]
         },
@@ -36,13 +36,8 @@ ColumnLayout {
             level: 0,
             value: "",
             readings: ["Read " + root.speed(HardwareService.diskIo.valid, HardwareService.diskIo.readBps), "Write " + root.speed(HardwareService.diskIo.valid, HardwareService.diskIo.writeBps)],
-            series: [HardwareService.diskIo.history.map(point => ({
-                            time: point.time,
-                            value: point.read
-                        })), HardwareService.diskIo.history.map(point => ({
-                            time: point.time,
-                            value: point.write
-                        }))],
+            history: HardwareService.diskIo.history,
+            fields: ["read", "write"],
             maximum: Math.max(1000, HardwareService.diskIo.peak),
             details: [["Device", HardwareService.diskIo.devices.join(", ") || "—"], ["Model", root.diskDetail("model")], ["Interface", root.diskDetail("tran").toUpperCase()]]
         },
@@ -51,13 +46,8 @@ ColumnLayout {
             level: 0,
             value: "",
             readings: ["↓ " + root.speed(TrafficService.valid, TrafficService.rxBps), "↑ " + root.speed(TrafficService.valid, TrafficService.txBps)],
-            series: [TrafficService.history.map(point => ({
-                            time: point.time,
-                            value: point.rx
-                        })), TrafficService.history.map(point => ({
-                            time: point.time,
-                            value: point.tx
-                        }))],
+            history: TrafficService.history,
+            fields: ["rx", "tx"],
             maximum: Math.max(1000, TrafficService.peak),
             details: [["Interfaces", TrafficService.interfaces.join(", ") || "—"], ["Wired link", NetworkService.wired?.linkSpeed > 0 ? NetworkService.wired.linkSpeed + " Mbps" : "—"], ["Wi-Fi link", NetworkService.wifiLink?.speed > 0 ? NetworkService.wifiLink.speed + " Mbps" : "—"], ["Wi-Fi signal", NetworkService.wifiNetwork ? Math.round(NetworkService.wifiNetwork.signalStrength * 100) + "%" : "—"]]
         },
@@ -243,7 +233,8 @@ ColumnLayout {
                 border.color: Theme.cardBorder
 
                 Trend {
-                    series: root.metric?.series ?? []
+                    history: root.metric?.history ?? []
+                    fields: root.metric?.fields ?? ["value"]
                     maximum: root.metric?.maximum ?? 100
                 }
             }

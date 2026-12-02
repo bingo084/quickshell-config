@@ -52,7 +52,8 @@ WrapperMouseArea {
             Trend {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                series: root.metric.series
+                history: root.metric.history
+                fields: root.metric.fields ?? ["value"]
                 maximum: root.metric.maximum ?? 100
             }
 

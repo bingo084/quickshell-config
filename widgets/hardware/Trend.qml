@@ -3,13 +3,15 @@ import qs.config
 
 Item {
     id: root
-    property var series: []
+    property var history: []
+    property list<string> fields: ["value"]
     property real maximum: 100
-    readonly property real endTime: Math.max(0, ...series.map(values => values[values.length - 1]?.time ?? 0))
-    readonly property bool hasData: series.some(values => values.some(point => point.value !== null))
+    readonly property real endTime: history[history.length - 1]?.time ?? 0
+    readonly property bool hasData: history.some(point => fields.some(field => point[field] != null))
 
     implicitHeight: 72
-    onSeriesChanged: graph.requestPaint()
+    onHistoryChanged: graph.requestPaint()
+    onFieldsChanged: graph.requestPaint()
     onMaximumChanged: graph.requestPaint()
 
     Canvas {
@@ -36,22 +38,23 @@ Item {
                 ctx.lineTo(width, y);
                 ctx.stroke();
             }
-            root.series.forEach((values, index) => {
-                if (values.length < 2)
-                    return;
+            if (root.history.length < 2)
+                return;
 
+            root.fields.forEach((field, index) => {
                 ctx.strokeStyle = index === 0 ? lineColor : secondLineColor;
                 ctx.lineWidth = 1.5;
                 ctx.lineJoin = "round";
                 ctx.beginPath();
                 let previous = null;
-                values.forEach(point => {
-                    if (point.value === null) {
+                root.history.forEach(point => {
+                    const value = point[field];
+                    if (value == null) {
                         previous = null;
                         return;
                     }
                     const x = (point.time - (root.endTime - 60000)) * width / 60000;
-                    const y = 1 + (1 - Math.max(0, Math.min(1, point.value / root.maximum))) * (height - 2);
+                    const y = 1 + (1 - Math.max(0, Math.min(1, value / root.maximum))) * (height - 2);
                     if (previous === null || point.time - previous.time > 5000)
                         ctx.moveTo(x, y);
                     else
