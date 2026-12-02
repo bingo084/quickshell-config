@@ -18,7 +18,8 @@ Singleton {
     property url coverSource
     property bool coverLoading: false
     property var coverColors: null
-    readonly property var coverCache: new Map()
+    readonly property var colorCache: new Map()
+    readonly property var pendingCovers: new Set()
     property list<real> spectrum: Array(24).fill(0)
 
     function windowFor(player: MprisPlayer): Toplevel {
@@ -53,39 +54,52 @@ Singleton {
         const remote = /^https?:/.test(url);
         const file = remote ? Quickshell.cachePath("media/" + Qt.md5(url)) : decodeURIComponent(url.replace(/^file:\/\//, ""));
         const source = remote ? "file://" + file : url;
-        const colors = coverCache.get(url);
-        if (colors) {
-            coverSource = source;
-            coverColors = colors;
-            coverLoading = false;
+        if (!remote) {
+            showCover(url, source, file);
             return;
         }
         coverLoading = true;
-        const ready = remote ? CommandService.run(["curl", "-fLsS", "--max-time", "15", "--create-dirs", "--output", file, url]) : Promise.resolve();
-        ready.then(() => {
+        if (pendingCovers.has(url))
+            return;
+        pendingCovers.add(url);
+        const displayed = coverSource.toString().split("/").pop();
+        CommandService.run(["python", Quickshell.shellPath("scripts/media-cover.py"), url, file, displayed]).then(() => {
+            root.pendingCovers.delete(url);
+            if (root.artwork === url)
+                root.showCover(url, source, file);
+        }, error => {
+            root.pendingCovers.delete(url);
             if (root.artwork !== url)
-                return null;
-            root.coverSource = source;
+                return;
             root.coverLoading = false;
-            return CommandService.run(["matugen", "--dry-run", "--json", "hex", "--source-color-index", "0", "image", file]);
-        }).then(result => {
-            if (!result || root.artwork !== url)
+            root.coverSource = "";
+            root.coverColors = null;
+            console.warn("Media cover:", error.message);
+        });
+    }
+
+    function showCover(url: string, source: string, file: string) {
+        coverSource = source;
+        coverLoading = false;
+        if (colorCache.has(url)) {
+            coverColors = colorCache.get(url);
+            return;
+        }
+        CommandService.run(["matugen", "--dry-run", "--json", "hex", "--source-color-index", "0", "image", file]).then(result => {
+            if (root.artwork !== url)
                 return;
             const primary = JSON.parse(result.stdout).colors.primary;
             root.coverColors = {
                 light: primary.light.color,
                 dark: primary.dark.color
             };
-            root.coverCache.set(url, root.coverColors);
-            if (root.coverCache.size > 16)
-                root.coverCache.delete(root.coverCache.keys().next().value);
+            root.colorCache.set(url, root.coverColors);
+            if (root.colorCache.size > 16)
+                root.colorCache.delete(root.colorCache.keys().next().value);
         }).catch(error => {
             if (root.artwork !== url)
                 return;
-            root.coverLoading = false;
             root.coverColors = null;
-            if (root.coverSource.toString() !== source)
-                root.coverSource = "";
             console.warn("Media colors:", error.message);
         });
     }
