@@ -108,7 +108,7 @@ Singleton {
                 throw new Error("Weather page lookup failed or returned no link.");
             requestState.linkPosition = position;
             weatherUrl = link;
-        });
+        }).catch(error => console.warn("Weather details link:", error.message));
     }
 
     Connections {
