@@ -71,7 +71,7 @@ RowLayout {
                         width: area.width
                         readonly property color overlayColor: area.pressed ? Theme.pressOverlay : area.containsMouse ? Theme.hoverOverlay : "transparent"
 
-                        implicitHeight: 30
+                        implicitHeight: Theme.barHeight
                         margin: 5
                         radius: 4
                         color: area.model.isFocused ? Qt.tint(Theme.selectedBackground, overlayColor) : overlayColor

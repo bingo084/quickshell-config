@@ -32,7 +32,7 @@ ShellRoot {
                 top: true
                 right: true
             }
-            implicitHeight: 30
+            implicitHeight: Theme.barHeight
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton

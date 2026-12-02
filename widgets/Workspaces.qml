@@ -27,7 +27,7 @@ RowLayout {
 
             visible: output === root.screen?.name
             implicitWidth: 32
-            implicitHeight: 30
+            implicitHeight: Theme.barHeight
             radius: 4
             color: isActive ? Qt.tint(Theme.selectedBackground, overlayColor) : overlayColor
             border.width: isActive ? 1 : 0

@@ -14,7 +14,8 @@ WrapperMouseArea {
         id: background
         radius: Theme.barItemRadius
         color: root.pressed ? Theme.pressOverlay : root.containsMouse ? Theme.hoverOverlay : "transparent"
-        margin: 6
+        implicitHeight: Theme.barHeight
+        resizeChild: !(child instanceof Icon || child instanceof Text)
         leftMargin: root.horizontalPadding
         rightMargin: root.horizontalPadding
 
