@@ -1,3 +1,4 @@
+//@ pragma Env QT_IM_MODULES = compose
 pragma ComponentBehavior: Bound
 
 import QtQuick
