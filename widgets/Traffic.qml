@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs.components
 import qs.config
 import qs.services
+import "Rate.mjs" as Rate
 
 RowLayout {
     id: root
@@ -19,10 +20,6 @@ RowLayout {
 
     Text {
         color: Theme.textPrimary
-        text: {
-            const useMB = root.displayBps >= 1000 * 1000;
-            const divisor = useMB ? 1000 * 1000 : 1000;
-            return (root.displayBps / divisor).toFixed(1) + (useMB ? " MB/s" : " KB/s");
-        }
+        text: Rate.format(root.displayBps)
     }
 }

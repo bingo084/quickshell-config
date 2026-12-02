@@ -6,6 +6,7 @@ import Quickshell.Widgets
 import qs.components
 import qs.config
 import qs.services
+import "../Rate.mjs" as Rate
 
 Flickable {
     id: root
@@ -104,11 +105,8 @@ Flickable {
         return valid ? `${gib(used)} / ${gib(total)} GiB` : "—";
     }
 
-    function speed(valid: bool, bytes: real): string {
-        if (!valid)
-            return "—";
-        const megabytes = bytes >= 1000000;
-        return (bytes / (megabytes ? 1000000 : 1000)).toFixed(1) + (megabytes ? " MB/s" : " KB/s");
+    function speed(valid: bool, bytesPerSecond: real): string {
+        return valid ? Rate.format(bytesPerSecond) : "—";
     }
 
     RowLayout {
