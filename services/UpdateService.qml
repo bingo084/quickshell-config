@@ -21,11 +21,9 @@ Singleton {
             "quickshell": "https://github.com/quickshell-mirror/quickshell/releases",
             "quickshell-git": "https://github.com/quickshell-mirror/quickshell/commits",
             "rbw": "https://git.tozt.net/rbw/tree/CHANGELOG.md",
-            "rofi": "https://github.com/davatorium/rofi/releases",
             "sing-box": "https://sing-box.sagernet.org/changelog/",
             "starship": "https://github.com/starship/starship/releases",
             "telegram-desktop": "https://desktop.telegram.org/changelog",
-            "wofi": "https://hg.sr.ht/~scoopta/wofi/log",
             "xremap-wlroots-bin": "https://github.com/xremap/xremap/releases",
             "zsh": "https://github.com/zsh-users/zsh/blob/master/NEWS"
         })

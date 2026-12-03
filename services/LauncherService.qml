@@ -9,6 +9,7 @@ import qs.services
 Singleton {
     id: root
     property ShellScreen output
+    property bool clipboardMode
 
     Settings {
         id: history
@@ -21,10 +22,18 @@ Singleton {
         function toggle() {
             root.toggle(NiriService.focusedScreen());
         }
+        function clipboard() {
+            root.toggle(NiriService.focusedScreen(), true);
+        }
     }
 
-    function toggle(screen: ShellScreen) {
-        output = output ? null : screen;
+    function toggle(screen: ShellScreen, clipboard = false) {
+        if (output === screen && clipboardMode === clipboard) {
+            output = null;
+            return;
+        }
+        clipboardMode = clipboard;
+        output = screen;
     }
 
     function applications(query: string): list<DesktopEntry> {

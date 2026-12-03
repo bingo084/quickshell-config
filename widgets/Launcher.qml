@@ -17,13 +17,16 @@ PanelWindow { // qmllint disable uncreatable-type
         ["aw", { name: "ArchWiki", url: "https://wiki.archlinux.org/title/Special:Search?search=" }],
         ["aur", { name: "AUR", url: "https://aur.archlinux.org/packages?K=" }]
     ])
+    readonly property ClipboardHistory history: historyLoader.item as ClipboardHistory
     readonly property string prefix: {
+        if (LauncherService.clipboardMode)
+            return "";
         const word = /^([a-z]+)\s/i.exec(query.text)?.[1].toLowerCase() ?? "";
         return word === "tr" || engines.has(word) ? word : "";
     }
     readonly property var engine: engines.get(prefix)
     readonly property string terms: prefix ? query.text.slice(prefix.length).trim() : ""
-    readonly property var apps: visible && !prefix ? LauncherService.applications(query.text) : []
+    readonly property var apps: visible && !LauncherService.clipboardMode && !prefix ? LauncherService.applications(query.text) : []
 
     property bool englishPending
     readonly property bool inputReady: englishPending && query.activeFocus && query.Window.active
@@ -63,7 +66,29 @@ PanelWindow { // qmllint disable uncreatable-type
         }
     }
 
+    Connections {
+        target: LauncherService
+        function onClipboardModeChanged() {
+            query.clear();
+        }
+    }
+    Loader {
+        id: historyLoader
+        active: root.visible && LauncherService.clipboardMode
+        sourceComponent: ClipboardHistory {
+            filterText: query.text
+        }
+    }
+
     function activate(index: int) {
+        if (LauncherService.clipboardMode) {
+            const entry = history?.matches[index];
+            if (entry) {
+                LauncherService.output = null;
+                Quickshell.execDetached(["python", Quickshell.shellPath("scripts/clipboard-paste.py"), entry.id]);
+            }
+            return;
+        }
         if (!prefix) {
             if (apps[index])
                 LauncherService.launch(apps[index]);
@@ -120,7 +145,7 @@ PanelWindow { // qmllint disable uncreatable-type
                     padding: 4
                     leftPadding: 4
                     font.pixelSize: 17
-                    placeholderText: "Search applications"
+                    placeholderText: LauncherService.clipboardMode ? "Search clipboard history" : "Search applications"
                     background: null
                     focus: true
                     onTextChanged: results.currentIndex = 0
@@ -151,7 +176,7 @@ PanelWindow { // qmllint disable uncreatable-type
                 visible: count > 0
                 maximumHeight: Math.min(6 * 40, Math.max(40, root.height - 92))
                 spacing: 0
-                model: root.engine ? [null] : root.apps
+                model: LauncherService.clipboardMode ? root.history?.matches ?? [] : root.engine ? [null] : root.apps
                 keyNavigationEnabled: false
                 onModelChanged: currentIndex = 0
                 delegate: Rectangle {
@@ -170,14 +195,15 @@ PanelWindow { // qmllint disable uncreatable-type
                         Icon {
                             readonly property string appIcon: result.modelData?.icon ?? ""
                             implicitSize: 24
-                            color: result.modelData ? "transparent" : Theme.textSecondary
+                            color: result.modelData && !LauncherService.clipboardMode ? "transparent" : Theme.textSecondary
                             source: appIcon.startsWith("/") ? "file://" + appIcon : ""
-                            name: result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
+                            name: LauncherService.clipboardMode ? "edit-paste-symbolic" : result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
                         }
                         Text {
                             Layout.fillWidth: true
                             text: result.modelData?.name ?? ("Search " + (root.engine?.name ?? ""))
                             color: Theme.textPrimary
+                            textFormat: Text.PlainText
                             elide: Text.ElideRight
                         }
                     }
@@ -192,11 +218,19 @@ PanelWindow { // qmllint disable uncreatable-type
             }
             Text {
                 id: empty
-                visible: !root.prefix && query.text.trim() !== "" && results.count === 0
+                visible: !root.prefix && (LauncherService.clipboardMode || query.text.trim() !== "") && results.count === 0
                 Layout.leftMargin: 10
                 padding: 4
                 color: Theme.textSecondary
-                text: "No matching applications"
+                text: {
+                    if (!LauncherService.clipboardMode)
+                        return "No matching applications";
+                    if (!root.history || root.history.running)
+                        return "Loading clipboard history…";
+                    if (root.history.failed)
+                        return "Clipboard history unavailable";
+                    return root.history.entries.length ? "No matching entries" : "Clipboard history is empty";
+                }
             }
         }
     }
