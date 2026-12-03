@@ -18,11 +18,14 @@ Process {
             const entries = [];
             for (const line of text.split("\n")) {
                 const match = /^(\d+)\t(.*)$/.exec(line);
-                if (match)
-                    entries.push({
-                        id: match[1],
-                        name: match[2]
-                    });
+                if (!match)
+                    continue;
+                const image = /^\[\[ binary data (.+?) (png|jpeg|jpg|gif|webp|bmp|tiff) (\d+)x(\d+) \]\]$/i.exec(match[2]);
+                entries.push({
+                    id: match[1],
+                    name: image ? `${image[2].toUpperCase()} · ${image[3]} × ${image[4]} · ${image[1]}` : match[2],
+                    imageFormat: image?.[2].toLowerCase() ?? ""
+                });
             }
             root.entries = entries;
         }

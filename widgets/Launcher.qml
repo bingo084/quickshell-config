@@ -193,6 +193,7 @@ PanelWindow { // qmllint disable uncreatable-type
                     id: result
                     required property var modelData
                     required property int index
+                    readonly property string imageFormat: LauncherService.clipboardMode ? modelData?.imageFormat ?? "" : ""
                     width: results.width
                     height: results.rowHeight
                     radius: 5
@@ -202,12 +203,27 @@ PanelWindow { // qmllint disable uncreatable-type
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
                         spacing: 10
-                        Icon {
-                            readonly property string appIcon: result.modelData?.icon ?? ""
-                            implicitSize: 24
-                            color: result.modelData && !LauncherService.clipboardMode ? "transparent" : Theme.textSecondary
-                            source: appIcon.startsWith("/") ? "file://" + appIcon : ""
-                            name: LauncherService.clipboardMode ? "edit-paste-symbolic" : result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
+                        Item {
+                            implicitWidth: LauncherService.clipboardMode ? 32 : 24
+                            implicitHeight: implicitWidth
+                            Icon {
+                                readonly property string appIcon: result.modelData?.icon ?? ""
+                                anchors.centerIn: parent
+                                visible: !thumb.item || thumb.item.status !== Image.Ready
+                                implicitSize: 24
+                                color: result.modelData && !LauncherService.clipboardMode ? "transparent" : Theme.textSecondary
+                                source: appIcon.startsWith("/") ? "file://" + appIcon : ""
+                                name: result.imageFormat ? "image-x-generic-symbolic" : LauncherService.clipboardMode ? "edit-paste-symbolic" : result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
+                            }
+                            Loader {
+                                id: thumb
+                                anchors.fill: parent
+                                active: result.imageFormat !== "" && result.y < results.contentY + results.height && result.y + result.height > results.contentY
+                                sourceComponent: ClipboardThumbnail {
+                                    entryId: result.modelData.id
+                                    format: result.imageFormat
+                                }
+                            }
                         }
                         Text {
                             Layout.fillWidth: true
