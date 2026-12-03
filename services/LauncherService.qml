@@ -1,15 +1,76 @@
 pragma Singleton
 
+import QtCore
+import QtQml
 import Quickshell
 import Quickshell.Io
+import qs.services
 
 Singleton {
-    function toggle() {
-        rofi.running = !rofi.running;
+    id: root
+    property ShellScreen output
+
+    Settings {
+        id: history
+        location: "file://" + Quickshell.statePath("launcher.ini")
+        property list<string> recent: []
     }
 
-    Process {
-        id: rofi
-        command: ["rofi", "-show"]
+    IpcHandler {
+        target: "launcher"
+        function toggle() {
+            root.toggle(NiriService.focusedScreen());
+        }
+    }
+
+    function toggle(screen: ShellScreen) {
+        output = output ? null : screen;
+    }
+
+    function applications(query: string): list<DesktopEntry> {
+        const apps = DesktopEntries.applications.values;
+        const key = query.trim().toLowerCase();
+        if (!key) {
+            return history.recent.map(id => apps.find(app => app.id === id)).filter(Boolean);
+        }
+        function rank(app) {
+            const name = app.name.toLowerCase();
+            if (name === key)
+                return 0;
+            if (name.startsWith(key))
+                return 1;
+            // An abbreviation starting at the first letter outranks a match inside another word.
+            const start = name.indexOf(key[0]);
+            let end = start;
+            for (let i = 1; i < key.length && end >= 0; i++)
+                end = name.indexOf(key[i], end + 1);
+            const skipped = end - start + 1 - key.length;
+            if (end >= 0 && start === 0)
+                return 2 + skipped / (1 + skipped);
+            if (name.includes(key))
+                return 3;
+            if ([app.id, app.genericName, ...app.keywords].some(value => value.toLowerCase().includes(key)))
+                return 4;
+            if (end >= 0 && key.length >= 3)
+                return 5 + skipped / (1 + skipped);
+            return Infinity;
+        }
+        const matches = [];
+        for (const app of apps) {
+            const score = rank(app);
+            if (Number.isFinite(score))
+                matches.push({
+                    app,
+                    score
+                });
+        }
+        matches.sort((a, b) => a.score - b.score || a.app.name.localeCompare(b.app.name));
+        return matches.map(hit => hit.app);
+    }
+
+    function launch(app: DesktopEntry) {
+        output = null;
+        app.execute();
+        history.recent = [app.id, ...history.recent.filter(id => id !== app.id)].slice(0, 6);
     }
 }

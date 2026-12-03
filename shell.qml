@@ -10,6 +10,7 @@ import qs.widgets
 
 ShellRoot {
     IdleActionService {}
+    Launcher {}
     Osd {}
     Notifications {}
 
@@ -50,7 +51,9 @@ ShellRoot {
                 Power {
                     screen: bar.modelData
                 }
-                Search {}
+                Search {
+                    screen: bar.modelData
+                }
                 Workspaces {
                     screen: bar.modelData
                 }

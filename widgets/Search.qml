@@ -1,11 +1,10 @@
+import Quickshell
 import qs.components
 import qs.services
 
 BarButton {
-    onClicked: {
-        PopupHost.close();
-        LauncherService.toggle();
-    }
+    required property ShellScreen screen
+    onClicked: LauncherService.toggle(screen)
 
     content: Icon {
         name: "system-search-symbolic"

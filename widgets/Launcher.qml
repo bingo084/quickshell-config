@@ -1,0 +1,203 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import qs.components
+import qs.config
+import qs.services
+import qs.widgets.launcher
+
+PanelWindow { // qmllint disable uncreatable-type
+    id: root
+    readonly property var engines: new Map([
+        ["g", { name: "Google", url: "https://www.google.com/search?q=" }],
+        ["gh", { name: "GitHub", url: "https://github.com/search?q=" }],
+        ["aw", { name: "ArchWiki", url: "https://wiki.archlinux.org/title/Special:Search?search=" }],
+        ["aur", { name: "AUR", url: "https://aur.archlinux.org/packages?K=" }]
+    ])
+    readonly property string prefix: {
+        const word = /^([a-z]+)\s/i.exec(query.text)?.[1].toLowerCase() ?? "";
+        return word === "tr" || engines.has(word) ? word : "";
+    }
+    readonly property var engine: engines.get(prefix)
+    readonly property string terms: prefix ? query.text.slice(prefix.length).trim() : ""
+    readonly property var apps: visible && !prefix ? LauncherService.applications(query.text) : []
+
+    property bool englishPending
+    readonly property bool inputReady: englishPending && query.activeFocus && query.Window.active
+
+    visible: LauncherService.output !== null
+    screen: LauncherService.output ?? Quickshell.screens[0]
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    color: "transparent"
+    BackgroundEffect.blurRegion: Region {
+        item: card
+        radius: card.radius
+    }
+
+    onVisibleChanged: {
+        englishPending = visible;
+        if (visible) {
+            PopupHost.close();
+            query.clear();
+            query.forceActiveFocus();
+        }
+    }
+    onInputReadyChanged: if (inputReady)
+        Qt.callLater(startInput)
+
+    function startInput() {
+        if (inputReady) {
+            englishPending = false;
+            Quickshell.execDetached(["busctl", "--user", "--auto-start=no", "call", "org.fcitx.Fcitx5", "/rime", "org.fcitx.Fcitx.Rime1", "SetAsciiMode", "b", "true"]);
+        }
+    }
+
+    function activate(index: int) {
+        if (!prefix) {
+            if (apps[index])
+                LauncherService.launch(apps[index]);
+            return;
+        }
+        if (!terms)
+            return;
+        if (prefix === "tr") {
+            translation.activate();
+            return;
+        }
+        Qt.openUrlExternally(engine.url + encodeURIComponent(terms));
+        LauncherService.output = null;
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: LauncherService.output = null
+    }
+
+    Rectangle {
+        id: card
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(0, Math.min(Math.round(parent.height * 0.26), parent.height - height))
+        width: Math.max(0, Math.min(520, parent.width - 24))
+        height: body.implicitHeight + 16
+        color: Theme.background
+        radius: Theme.popupRadius
+        border.color: Theme.border
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Shortcut {
+            sequence: "Escape"
+            enabled: root.visible
+            onActivated: LauncherService.output = null
+        }
+
+        ColumnLayout {
+            id: body
+            anchors.fill: parent
+            anchors.margins: 8
+            spacing: 4
+            RowLayout {
+                Layout.leftMargin: 10
+                spacing: 8
+                Icon {
+                    name: "system-search-symbolic"
+                }
+                LauncherInput {
+                    id: query
+                    implicitHeight: 42
+                    padding: 4
+                    leftPadding: 4
+                    font.pixelSize: 17
+                    placeholderText: "Search applications"
+                    background: null
+                    focus: true
+                    onTextChanged: results.currentIndex = 0
+                    onAccepted: if (!inputMethodComposing)
+                        root.activate(results.currentIndex)
+                    onDismissed: LauncherService.output = null
+                    onStep: direction => {
+                        if (direction > 0)
+                            results.incrementCurrentIndex();
+                        else
+                            results.decrementCurrentIndex();
+                    }
+                }
+            }
+
+            Separator {
+                visible: results.count > 0 || empty.visible || translation.visible
+            }
+            TranslationResult {
+                id: translation
+                visible: root.prefix === "tr"
+                maximumHeight: Math.max(40, root.height - 92)
+                terms: root.visible && root.prefix === "tr" ? root.terms : ""
+                onFinished: LauncherService.output = null
+            }
+            ListView {
+                id: results
+                visible: count > 0
+                maximumHeight: Math.min(6 * 40, Math.max(40, root.height - 92))
+                spacing: 0
+                model: root.engine ? [null] : root.apps
+                keyNavigationEnabled: false
+                onModelChanged: currentIndex = 0
+                delegate: Rectangle {
+                    id: result
+                    required property var modelData
+                    required property int index
+                    width: results.width
+                    height: 40
+                    radius: 5
+                    color: ListView.isCurrentItem ? Theme.controlBackground : mouse.containsMouse ? Theme.hoverOverlay : "transparent"
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 10
+                        Icon {
+                            readonly property string appIcon: result.modelData?.icon ?? ""
+                            implicitSize: 24
+                            color: result.modelData ? "transparent" : Theme.textSecondary
+                            source: appIcon.startsWith("/") ? "file://" + appIcon : ""
+                            name: result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: result.modelData?.name ?? ("Search " + (root.engine?.name ?? ""))
+                            color: Theme.textPrimary
+                            elide: Text.ElideRight
+                        }
+                    }
+                    MouseArea {
+                        id: mouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.activate(result.index)
+                    }
+                }
+            }
+            Text {
+                id: empty
+                visible: !root.prefix && query.text.trim() !== "" && results.count === 0
+                Layout.leftMargin: 10
+                padding: 4
+                color: Theme.textSecondary
+                text: "No matching applications"
+            }
+        }
+    }
+}
