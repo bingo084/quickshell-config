@@ -113,7 +113,7 @@ PanelWindow { // qmllint disable uncreatable-type
         id: card
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(0, Math.min(Math.round(parent.height * 0.26), parent.height - height))
-        width: Math.max(0, Math.min(520, parent.width - 24))
+        width: Math.max(0, Math.min(580, parent.width - 24))
         height: body.implicitHeight + 16
         color: Theme.background
         radius: Theme.popupRadius
@@ -159,6 +159,14 @@ PanelWindow { // qmllint disable uncreatable-type
                             results.decrementCurrentIndex();
                     }
                 }
+                Text {
+                    visible: results.count > 0 && results.currentIndex >= 0 && !root.engine
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.rightMargin: 10
+                    color: Theme.textSecondary
+                    font.pixelSize: 12
+                    text: `${results.currentIndex + 1} / ${results.count}`
+                }
             }
 
             Separator {
@@ -173,9 +181,11 @@ PanelWindow { // qmllint disable uncreatable-type
             }
             ListView {
                 id: results
+                readonly property int rowHeight: 40
                 visible: count > 0
-                maximumHeight: Math.min(6 * 40, Math.max(40, root.height - 92))
+                maximumHeight: Math.min(8 * rowHeight, Math.max(rowHeight, root.height - 92))
                 spacing: 0
+                wheelDuration: 110
                 model: LauncherService.clipboardMode ? root.history?.matches ?? [] : root.engine ? [null] : root.apps
                 keyNavigationEnabled: false
                 onModelChanged: currentIndex = 0
@@ -184,7 +194,7 @@ PanelWindow { // qmllint disable uncreatable-type
                     required property var modelData
                     required property int index
                     width: results.width
-                    height: 40
+                    height: results.rowHeight
                     radius: 5
                     color: ListView.isCurrentItem ? Theme.controlBackground : mouse.containsMouse ? Theme.hoverOverlay : "transparent"
                     RowLayout {

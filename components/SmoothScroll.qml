@@ -4,6 +4,7 @@ MouseArea {
     id: root
     required property Flickable flickable
     property real filterMargin: 3
+    property int wheelDuration: 160
     property bool filtering: false
     property real filteredY: 0
     Translate {
@@ -83,7 +84,7 @@ MouseArea {
         id: scroll
         target: root.flickable
         property: "contentY"
-        duration: 160
+        duration: root.wheelDuration
         easing.type: Easing.OutCubic
     }
 }

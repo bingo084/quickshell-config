@@ -10,11 +10,22 @@ Singleton {
     id: root
     property ShellScreen output
     property bool clipboardMode
+    readonly property var launchCounts: {
+        if (history.launchCountsJson) {
+            try {
+                return new Map(JSON.parse(history.launchCountsJson));
+            } catch (error) {
+                console.warn("Could not read launcher usage:", error.message);
+            }
+        }
+        return new Map(history.recent.map(id => [id, 1]));
+    }
 
     Settings {
         id: history
         location: "file://" + Quickshell.statePath("launcher.ini")
         property list<string> recent: []
+        property string launchCountsJson
     }
 
     IpcHandler {
@@ -39,9 +50,8 @@ Singleton {
     function applications(query: string): list<DesktopEntry> {
         const apps = DesktopEntries.applications.values;
         const key = query.trim().toLowerCase();
-        if (!key) {
-            return history.recent.map(id => apps.find(app => app.id === id)).filter(Boolean);
-        }
+        if (!key)
+            return Array.from(apps).sort((a, b) => (launchCounts.get(b.id) ?? 0) - (launchCounts.get(a.id) ?? 0) || a.name.localeCompare(b.name));
         function rank(app) {
             const name = app.name.toLowerCase();
             if (name === key)
@@ -80,6 +90,8 @@ Singleton {
     function launch(app: DesktopEntry) {
         output = null;
         app.execute();
-        history.recent = [app.id, ...history.recent.filter(id => id !== app.id)].slice(0, 6);
+        const counts = new Map(launchCounts);
+        counts.set(app.id, (counts.get(app.id) ?? 0) + 1);
+        history.launchCountsJson = JSON.stringify([...counts]);
     }
 }
