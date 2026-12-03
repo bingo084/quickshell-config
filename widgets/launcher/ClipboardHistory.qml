@@ -24,6 +24,7 @@ Process {
                 entries.push({
                     id: match[1],
                     name: image ? `${image[2].toUpperCase()} · ${image[3]} × ${image[4]} · ${image[1]}` : match[2],
+                    file: /^(?:(?:copy|cut) )?file:\/\/(?:localhost)?\//i.test(match[2]),
                     imageFormat: image?.[2].toLowerCase() ?? ""
                 });
             }

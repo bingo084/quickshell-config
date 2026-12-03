@@ -5,8 +5,14 @@ TextField {
     id: root
     signal step(int direction)
     signal dismissed
+    signal previewToggled
+    property bool previewAvailable
+    property bool previewing
+    property bool altPressed
     readonly property bool selection: selectionStart !== selectionEnd
     property string killedText
+    onActiveFocusChanged: if (!activeFocus)
+        altPressed = false
 
     function previousCharacter(pos: int): int {
         const ch = text.charCodeAt(pos - 1);
@@ -34,8 +40,31 @@ TextField {
 
     Keys.onPressed: event => {
         event.accepted = false;
+        if (event.key === Qt.Key_Alt) {
+            if (!event.isAutoRepeat)
+                altPressed = previewAvailable && !inputMethodComposing && (event.modifiers & ~Qt.AltModifier) === Qt.NoModifier;
+            return;
+        }
+        altPressed = false;
         if (inputMethodComposing)
             return;
+        if (previewing) {
+            if (event.modifiers === Qt.NoModifier) {
+                if (event.key === Qt.Key_Up || event.key === Qt.Key_Down)
+                    step(event.key === Qt.Key_Down ? 1 : -1);
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                    accepted();
+            } else if (event.modifiers === Qt.ControlModifier) {
+                if (event.key === Qt.Key_N || event.key === Qt.Key_P)
+                    step(event.key === Qt.Key_N ? 1 : -1);
+                else if (event.key === Qt.Key_J || event.key === Qt.Key_M)
+                    accepted();
+                else if (event.key === Qt.Key_G)
+                    dismissed();
+            }
+            event.accepted = true;
+            return;
+        }
         const pos = cursorPosition;
         if (event.modifiers === Qt.ControlModifier) {
             switch (event.key) {
@@ -118,5 +147,14 @@ TextField {
             return;
         }
         event.accepted = true;
+    }
+
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_Alt && altPressed && !event.isAutoRepeat) {
+            altPressed = false;
+            event.accepted = true;
+            if (previewAvailable && !inputMethodComposing)
+                previewToggled();
+        }
     }
 }

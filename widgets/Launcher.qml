@@ -27,6 +27,16 @@ PanelWindow { // qmllint disable uncreatable-type
     readonly property var engine: engines.get(prefix)
     readonly property string terms: prefix ? query.text.slice(prefix.length).trim() : ""
     readonly property var apps: visible && !LauncherService.clipboardMode && !prefix ? LauncherService.applications(query.text) : []
+    readonly property var previewIndexes: {
+        const indexes = [];
+        (history?.matches ?? []).forEach((entry, index) => {
+            if (entry.imageFormat || entry.file)
+                indexes.push(index);
+        });
+        return indexes;
+    }
+    readonly property int previewPosition: previewIndexes.indexOf(results.currentIndex)
+    property bool previewOpen
 
     property bool englishPending
     readonly property bool inputReady: englishPending && query.activeFocus && query.Window.active
@@ -44,12 +54,13 @@ PanelWindow { // qmllint disable uncreatable-type
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
     BackgroundEffect.blurRegion: Region {
-        item: card
-        radius: card.radius
+        item: previewLoader.item ?? card
+        radius: Theme.popupRadius
     }
 
     onVisibleChanged: {
         englishPending = visible;
+        previewOpen = false;
         if (visible) {
             PopupHost.close();
             query.clear();
@@ -69,6 +80,7 @@ PanelWindow { // qmllint disable uncreatable-type
     Connections {
         target: LauncherService
         function onClipboardModeChanged() {
+            root.previewOpen = false;
             query.clear();
         }
     }
@@ -80,12 +92,29 @@ PanelWindow { // qmllint disable uncreatable-type
         }
     }
 
+    function dismiss() {
+        if (previewOpen)
+            previewOpen = false;
+        else
+            LauncherService.output = null;
+    }
+
+    function openPreview(index: int) {
+        if (!previewIndexes.includes(index))
+            return;
+        results.currentIndex = index;
+        results.positionViewAtIndex(index, ListView.Contain);
+        previewOpen = true;
+        query.forceActiveFocus();
+    }
+
     function activate(index: int) {
         if (LauncherService.clipboardMode) {
             const entry = history?.matches[index];
             if (entry) {
                 LauncherService.output = null;
-                Quickshell.execDetached(["python", Quickshell.shellPath("scripts/clipboard-paste.py"), entry.id]);
+                const command = ["python", Quickshell.shellPath("scripts/clipboard-paste.py"), entry.id];
+                Quickshell.execDetached(entry.file ? [...command, "--file"] : command);
             }
             return;
         }
@@ -106,7 +135,7 @@ PanelWindow { // qmllint disable uncreatable-type
 
     MouseArea {
         anchors.fill: parent
-        onClicked: LauncherService.output = null
+        onClicked: root.dismiss()
     }
 
     Rectangle {
@@ -115,17 +144,19 @@ PanelWindow { // qmllint disable uncreatable-type
         y: Math.max(0, Math.min(Math.round(parent.height * 0.26), parent.height - height))
         width: Math.max(0, Math.min(580, parent.width - 24))
         height: body.implicitHeight + 16
+        opacity: previewLoader.active ? 0 : 1
         color: Theme.background
         radius: Theme.popupRadius
         border.color: Theme.border
         MouseArea {
             anchors.fill: parent
+            enabled: !previewLoader.active
         }
 
         Shortcut {
             sequence: "Escape"
             enabled: root.visible
-            onActivated: LauncherService.output = null
+            onActivated: root.dismiss()
         }
 
         ColumnLayout {
@@ -148,12 +179,26 @@ PanelWindow { // qmllint disable uncreatable-type
                     placeholderText: LauncherService.clipboardMode ? "Search clipboard history" : "Search applications"
                     background: null
                     focus: true
+                    previewAvailable: root.previewPosition >= 0
+                    previewing: previewLoader.active
                     onTextChanged: results.currentIndex = 0
                     onAccepted: if (!inputMethodComposing)
                         root.activate(results.currentIndex)
-                    onDismissed: LauncherService.output = null
+                    onDismissed: root.dismiss()
+                    onPreviewToggled: {
+                        if (root.previewOpen)
+                            root.dismiss();
+                        else
+                            root.openPreview(results.currentIndex);
+                    }
                     onStep: direction => {
-                        if (direction > 0)
+                        if (previewing) {
+                            const index = root.previewIndexes[root.previewPosition + direction];
+                            if (index !== undefined) {
+                                results.currentIndex = index;
+                                results.positionViewAtIndex(index, ListView.Contain);
+                            }
+                        } else if (direction > 0)
                             results.incrementCurrentIndex();
                         else
                             results.decrementCurrentIndex();
@@ -194,6 +239,7 @@ PanelWindow { // qmllint disable uncreatable-type
                     required property var modelData
                     required property int index
                     readonly property string imageFormat: LauncherService.clipboardMode ? modelData?.imageFormat ?? "" : ""
+                    readonly property bool file: LauncherService.clipboardMode && !!modelData?.file
                     width: results.width
                     height: results.rowHeight
                     radius: 5
@@ -204,6 +250,7 @@ PanelWindow { // qmllint disable uncreatable-type
                         anchors.rightMargin: 10
                         spacing: 10
                         Item {
+                            id: iconFrame
                             implicitWidth: LauncherService.clipboardMode ? 32 : 24
                             implicitHeight: implicitWidth
                             Icon {
@@ -213,13 +260,13 @@ PanelWindow { // qmllint disable uncreatable-type
                                 implicitSize: 24
                                 color: result.modelData && !LauncherService.clipboardMode ? "transparent" : Theme.textSecondary
                                 source: appIcon.startsWith("/") ? "file://" + appIcon : ""
-                                name: result.imageFormat ? "image-x-generic-symbolic" : LauncherService.clipboardMode ? "edit-paste-symbolic" : result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
+                                name: result.imageFormat ? "image-x-generic-symbolic" : result.file ? "text-x-generic-symbolic" : LauncherService.clipboardMode ? "edit-paste-symbolic" : result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
                             }
                             Loader {
                                 id: thumb
                                 anchors.fill: parent
                                 active: result.imageFormat !== "" && result.y < results.contentY + results.height && result.y + result.height > results.contentY
-                                sourceComponent: ClipboardThumbnail {
+                                sourceComponent: ClipboardImage {
                                     entryId: result.modelData.id
                                     format: result.imageFormat
                                 }
@@ -236,9 +283,15 @@ PanelWindow { // qmllint disable uncreatable-type
                     MouseArea {
                         id: mouse
                         anchors.fill: parent
+                        enabled: !previewLoader.active
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.activate(result.index)
+                        onClicked: event => {
+                            if ((result.imageFormat || result.file) && iconFrame.contains(iconFrame.mapFromItem(mouse, event.x, event.y)))
+                                root.openPreview(result.index);
+                            else
+                                root.activate(result.index);
+                        }
                     }
                 }
             }
@@ -258,6 +311,19 @@ PanelWindow { // qmllint disable uncreatable-type
                     return root.history.entries.length ? "No matching entries" : "Clipboard history is empty";
                 }
             }
+        }
+    }
+
+    Loader {
+        id: previewLoader
+        anchors.centerIn: parent
+        width: Math.min(1100, Math.round(parent.width * 0.84))
+        height: Math.min(850, Math.round(parent.height * 0.8))
+        active: root.visible && root.previewOpen && root.previewPosition >= 0
+        sourceComponent: ClipboardPreview {
+            entry: root.history?.matches[results.currentIndex]
+            position: `${root.previewPosition + 1} / ${root.previewIndexes.length}`
+            onDismissed: root.dismiss()
         }
     }
 }
