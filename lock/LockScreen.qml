@@ -51,7 +51,9 @@ Rectangle {
 
     SystemClock {
         id: clock
-        precision: SystemClock.Minutes
+        // The clock timer pauses during suspend. Tick every second so the lock
+        // screen refreshes promptly after wake, even though it only shows minutes.
+        precision: SystemClock.Seconds
     }
 
     LockWallpaper {
