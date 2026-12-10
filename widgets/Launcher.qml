@@ -182,7 +182,7 @@ PanelWindow { // qmllint disable uncreatable-type
                     previewAvailable: root.previewPosition >= 0
                     previewing: previewLoader.active
                     onTextChanged: results.currentIndex = 0
-                    onAccepted: if (!inputMethodComposing)
+                    onAccepted: if (!composing)
                         root.activate(results.currentIndex)
                     onDismissed: root.dismiss()
                     onPreviewToggled: {

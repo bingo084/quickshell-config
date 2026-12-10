@@ -9,6 +9,8 @@ TextField {
     property bool previewAvailable
     property bool previewing
     property bool altPressed
+    // Qt can report composition for an input method cursor update with no preedit text.
+    readonly property bool composing: preeditText.length > 0
     readonly property bool selection: selectionStart !== selectionEnd
     property string killedText
     onActiveFocusChanged: if (!activeFocus)
@@ -42,11 +44,11 @@ TextField {
         event.accepted = false;
         if (event.key === Qt.Key_Alt) {
             if (!event.isAutoRepeat)
-                altPressed = previewAvailable && !inputMethodComposing && (event.modifiers & ~Qt.AltModifier) === Qt.NoModifier;
+                altPressed = previewAvailable && !composing && (event.modifiers & ~Qt.AltModifier) === Qt.NoModifier;
             return;
         }
         altPressed = false;
-        if (inputMethodComposing)
+        if (composing)
             return;
         if (previewing) {
             if (event.modifiers === Qt.NoModifier) {
@@ -153,7 +155,7 @@ TextField {
         if (event.key === Qt.Key_Alt && altPressed && !event.isAutoRepeat) {
             altPressed = false;
             event.accepted = true;
-            if (previewAvailable && !inputMethodComposing)
+            if (previewAvailable && !composing)
                 previewToggled();
         }
     }
