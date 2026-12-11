@@ -140,17 +140,30 @@ Singleton {
     function parseAnswers(item) {
         const start = "<send_user_message_question_reply>";
         const end = "</send_user_message_question_reply>";
-        const reply = item.content.find(part => part.type === "text" && part.text.startsWith(start));
-        if (!reply)
+        if (!Array.isArray(item.content))
             return [];
-        const answers = JSON.parse(reply.text.slice(start.length, reply.text.indexOf(end)));
-        return answers.map(answer => {
-            const [, itemId, index] = JSON.parse(answer.questionItemId);
-            return {
-                itemId,
-                index
-            };
-        });
+        const reply = item.content.find(part => part?.type === "text" && typeof part.text === "string" && part.text.startsWith(start));
+        const endIndex = reply?.text.lastIndexOf(end) ?? -1;
+        if (endIndex < start.length)
+            return [];
+        const matches = [];
+        for (const answer of parseArray(reply.text.slice(start.length, endIndex))) {
+            const [, itemId, index] = parseArray(answer?.questionItemId);
+            if (typeof itemId === "string" && Number.isInteger(index) && index >= 0)
+                matches.push({ itemId, index });
+        }
+        return matches;
+    }
+
+    function parseArray(text) {
+        if (typeof text !== "string")
+            return [];
+        try {
+            const value = JSON.parse(text);
+            return Array.isArray(value) ? value : [];
+        } catch (error) {
+            return [];
+        }
     }
 
     function setQuestions(threadId, questions) {
