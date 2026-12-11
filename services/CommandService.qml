@@ -7,12 +7,14 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    function run(command: list<string>, successCodes = [0]): var {
+    function run(command: list<string>, successCodes = [0], input = null): var {
         if (command.length === 0)
             return Promise.reject(new Error("Command is empty."));
         return new Promise((resolve, reject) => {
             const process = invocation.createObject(root, {
                 command,
+                input,
+                stdinEnabled: input !== null,
                 completion: {
                     resolve,
                     reject
@@ -33,6 +35,14 @@ Singleton {
 
         Process {
             required property var completion
+            required property var input
+
+            onStarted: {
+                if (stdinEnabled) {
+                    write(input);
+                    stdinEnabled = false;
+                }
+            }
 
             function finish(result, error = null) {
                 const callbacks = completion;

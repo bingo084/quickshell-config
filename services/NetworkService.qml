@@ -58,7 +58,7 @@ Singleton {
         return password.then(password => {
             const escape = value => /^[0-9a-f]+$/i.test(value) ? '"' + value + '"' : value.replace(/[\\;,:\"]/g, "\\$&");
             const content = `WIFI:T:${secured ? "WPA" : "nopass"};S:${escape(name)};P:${escape(password)};H:${hidden};;`;
-            return CommandService.run(["qrencode", "--type", "SVG", "--level", "M", "--output", "-", content]).then(result => {
+            return CommandService.run(["qrencode", "--type", "SVG", "--level", "M", "--output", "-"], [0], content).then(result => {
                 return {
                     password,
                     image: "data:image/svg+xml," + encodeURIComponent(result.stdout)
