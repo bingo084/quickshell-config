@@ -21,7 +21,8 @@ BarButton {
             spacing: 2
 
             Repeater {
-                model: [
+                id: meters
+                readonly property var metrics: [
                     {
                         value: HardwareService.cpu.usage,
                         valid: HardwareService.cpu.valid,
@@ -43,14 +44,16 @@ BarButton {
                         level: HardwareService.filesystem.level
                     }
                 ]
+                model: 4
 
                 delegate: ProgressBar {
-                    required property var modelData
+                    required property int index
+                    readonly property var metric: meters.metrics[index]
 
                     implicitWidth: 60
                     implicitHeight: 2
-                    value: modelData.valid ? modelData.value : 0
-                    level: modelData.level
+                    value: metric.valid ? metric.value : 0
+                    level: metric.level
                 }
             }
         }
