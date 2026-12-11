@@ -6,13 +6,15 @@ import Quickshell.Widgets
 import qs.components
 import qs.config
 import qs.services
+import qs.widgets.codex
+import "codex/Credits.mjs" as Credits
 
 BarButton {
     id: root
     property date now: new Date()
     readonly property var windows: [CodexService.rateLimits?.primary, CodexService.rateLimits?.secondary]
     readonly property bool waiting: CodexService.waiting.length > 0
-    readonly property int expiryLevel: Math.max(0, ...resetSection.credits.map(credit => root.creditLevel(credit)))
+    readonly property int expiryLevel: Math.max(0, ...CodexService.availableResetCredits.map(credit => Credits.expiryLevel(credit, root.now)))
 
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     onClicked: mouse => {
@@ -48,19 +50,6 @@ BarButton {
             return -1;
         const remaining = window.resetsAt * 1000 - root.now.getTime();
         return Math.max(0, Math.min(1, remaining / (window.windowDurationMins * 60000)));
-    }
-
-    function creditLevel(credit: var): int {
-        if (credit.expiresAt == null)
-            return 0;
-        const days = (credit.expiresAt * 1000 - root.now.getTime()) / (24 * 60 * 60 * 1000);
-        if (days <= 0 || days > 3)
-            return 0;
-        return days <= 1 ? 2 : 1;
-    }
-
-    function expiryColor(level: int): color {
-        return Theme.levelColor(level, Theme.textSecondary);
     }
 
     function resetText(window) {
@@ -100,7 +89,7 @@ BarButton {
             spinning: CodexService.busy && !root.waiting
             pulsing: root.waiting
             showBadge: root.waiting || root.expiryLevel > 0
-            badgeColor: root.waiting ? Theme.warning : root.expiryColor(root.expiryLevel)
+            badgeColor: root.waiting ? Theme.warning : Theme.levelColor(root.expiryLevel, Theme.textSecondary)
             color: {
                 if (root.waiting)
                     return Theme.warning;
@@ -143,9 +132,6 @@ BarButton {
             if (visible) {
                 root.now = new Date();
                 CodexService.refresh();
-            } else {
-                resetSection.selectedId = "";
-                CodexService.resetResult = null;
             }
         }
 
@@ -288,197 +274,11 @@ BarButton {
                 visible: resetSection.visible && root.windows.some(Boolean)
             }
 
-            ColumnLayout {
+            ResetCreditsSection {
                 id: resetSection
-                property bool expanded: false
-                property string selectedId
-                readonly property bool canReset: CodexService.connected && !CodexService.refreshing && !CodexService.resetting
-                readonly property var credits: (CodexService.resetCredits?.credits ?? []).filter(credit => credit.status === "available")
-                readonly property var groups: {
-                    const groups = new Map();
-                    for (const credit of credits) {
-                        const title = credit.title ?? "";
-                        if (!groups.has(title))
-                            groups.set(title, []);
-                        groups.get(title).push(credit);
-                    }
-                    return Array.from(groups, ([title, credits]) => ({
-                                title,
-                                credits
-                            }));
-                }
-                visible: CodexService.resetCredits != null
-                spacing: 12
-
-                Connections {
-                    target: CodexService
-                    function onResetResultChanged() {
-                        if (CodexService.resetResult?.outcome)
-                            resetSection.selectedId = "";
-                    }
-                }
-
-                Button {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: -4
-                    Layout.rightMargin: -4
-                    implicitHeight: 26
-                    padding: 4
-                    radius: 4
-                    opacity: 1
-                    enabled: resetSection.credits.length > 0
-                    onClicked: resetSection.expanded = !resetSection.expanded
-
-                    contentItem: RowLayout {
-                        spacing: 6
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Usage limit resets"
-                            font.pixelSize: 12
-                            font.weight: Font.Medium
-                            color: Theme.textPrimary
-                        }
-                        Text {
-                            text: `${CodexService.resetCredits?.availableCount ?? 0} available`
-                            font.pixelSize: 12
-                            color: root.expiryColor(root.expiryLevel)
-                        }
-                        Icon {
-                            implicitSize: 12
-                            visible: resetSection.credits.length > 0
-                            color: Theme.textSecondary
-                            name: resetSection.expanded ? "pan-down-symbolic" : "pan-end-symbolic"
-                        }
-                    }
-                }
-
-                Repeater {
-                    model: resetSection.groups
-
-                    delegate: ColumnLayout {
-                        id: creditGroup
-                        required property var modelData
-
-                        visible: resetSection.expanded
-                        spacing: 0
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.bottomMargin: 6
-                            visible: text !== ""
-                            text: creditGroup.modelData.title
-                            font.pixelSize: 12
-                            font.weight: Font.Medium
-                            color: Theme.textPrimary
-                            wrapMode: Text.Wrap
-                        }
-
-                        Repeater {
-                            model: creditGroup.modelData.credits
-
-                            delegate: ColumnLayout {
-                                id: creditRow
-                                required property var modelData
-                                readonly property int expiryLevel: root.creditLevel(modelData)
-                                readonly property bool confirming: resetSection.selectedId === modelData.id
-
-                                spacing: 6
-
-                                Button {
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: -4
-                                    Layout.rightMargin: -4
-                                    padding: 4
-                                    enabled: !CodexService.resetting
-                                    onClicked: {
-                                        if (!creditRow.confirming)
-                                            CodexService.resetResult = null;
-                                        resetSection.selectedId = creditRow.confirming ? "" : creditRow.modelData.id;
-                                    }
-
-                                    contentItem: RowLayout {
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: creditRow.modelData.expiresAt == null ? "No expiration" : "Expires " + Qt.formatDateTime(new Date(creditRow.modelData.expiresAt * 1000), ClockService.dateTimeFormat)
-                                            font.pixelSize: 12
-                                            color: root.expiryColor(creditRow.expiryLevel)
-                                        }
-                                        Icon {
-                                            implicitSize: 12
-                                            name: creditRow.confirming ? "pan-down-symbolic" : "pan-end-symbolic"
-                                            color: Theme.textSecondary
-                                        }
-                                    }
-                                }
-
-                                WrapperRectangle {
-                                    Layout.fillWidth: true
-                                    visible: creditRow.confirming
-                                    margin: 12
-                                    radius: 5
-                                    color: Theme.controlBackground
-
-                                    ColumnLayout {
-                                        spacing: 8
-                                        Text {
-                                            text: "Use this reset?"
-                                            color: Theme.textPrimary
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            visible: text !== ""
-                                            text: creditRow.modelData.description ?? ""
-                                            wrapMode: Text.Wrap
-                                            font.pixelSize: 12
-                                            color: Theme.textSecondary
-                                        }
-                                        RowLayout {
-                                            Layout.fillWidth: false
-                                            Layout.alignment: Qt.AlignRight
-                                            spacing: 6
-                                            uniformCellSizes: true
-                                            Button {
-                                                Layout.fillWidth: true
-                                                Layout.minimumWidth: implicitWidth
-                                                text: "Cancel"
-                                                enabled: !CodexService.resetting
-                                                onClicked: resetSection.selectedId = ""
-                                            }
-                                            Button {
-                                                id: resetButton
-                                                Layout.fillWidth: true
-                                                Layout.minimumWidth: Math.ceil(resetLabelMetrics.advanceWidth) + leftPadding + rightPadding
-                                                text: CodexService.resetting ? "Resetting…" : "Use reset"
-                                                variant: Button.Accent
-                                                enabled: resetSection.canReset
-                                                onClicked: CodexService.useReset(creditRow.modelData.id)
-
-                                                TextMetrics {
-                                                    id: resetLabelMetrics
-                                                    font: resetButton.font
-                                                    text: "Resetting…"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    visible: CodexService.resetResult != null
-                    text: CodexService.resetResult?.error ?? ({
-                            reset: "Usage limits reset.",
-                            alreadyRedeemed: "This reset was already used. Usage limits refreshed.",
-                            nothingToReset: "No usage limit is eligible for a reset right now.",
-                            noCredit: "No reset credits are available."
-                        })[CodexService.resetResult?.outcome] ?? ""
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: CodexService.resetResult?.error || CodexService.resetResult?.outcome === "noCredit" ? Theme.warning : Theme.textSecondary
-                }
+                now: root.now
+                expiryLevel: root.expiryLevel
+                opened: popup.visible
             }
 
             RefreshControl {

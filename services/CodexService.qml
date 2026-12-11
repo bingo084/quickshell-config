@@ -9,6 +9,7 @@ Singleton {
     id: root
     property var rateLimits
     property var resetCredits
+    readonly property var availableResetCredits: (resetCredits?.credits ?? []).filter(credit => credit.status === "available")
     property var account
     property var provider
     property var updatedAt
@@ -68,8 +69,7 @@ Singleton {
     function useReset(creditId: string) {
         if (!connected || account?.type !== "chatgpt" || refreshing || resetting)
             return;
-        const credit = resetCredits?.credits?.find(credit => credit.id === creditId && credit.status === "available");
-        if (!credit)
+        if (!availableResetCredits.some(credit => credit.id === creditId))
             return;
         resetResult = null;
         // Retrying an uncertain result must not consume another reset.
