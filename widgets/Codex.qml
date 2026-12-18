@@ -264,6 +264,7 @@ BarButton {
                     ProgressBar {
                         value: 1 - detail.modelData.usedPercent / 100
                         level: root.meterLevel(detail.modelData)
+                        segments: detail.modelData.windowDurationMins === 10080 ? 7 : 1
                         tickPosition: root.resetFraction(detail.modelData)
                         tickOverhang: 3
                     }

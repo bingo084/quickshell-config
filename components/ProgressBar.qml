@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -7,6 +9,7 @@ import qs.config
 ProgressBar {
     id: root
     property int level
+    property int segments: 1
     property real tickPosition: -1
     property real tickOverhang: 1.5
 
@@ -30,19 +33,35 @@ ProgressBar {
             color: root.palette.highlight
         }
 
+        Repeater {
+            model: root.segments - 1
+
+            delegate: Rectangle {
+                required property int index
+
+                x: tick.positionX((index + 1) / root.segments)
+                width: tick.width
+                height: parent.height
+                color: Theme.background
+            }
+        }
+
         Rectangle {
+            id: tick
             readonly property real dpr: Window.window?.devicePixelRatio ?? 1
             readonly property point origin: {
                 geometry.transform; // qmllint disable confusing-expression-statement
                 return parent.mapToItem(null, 0, 0);
             }
 
-            visible: root.tickPosition >= 0
-            x: {
+            function positionX(fraction: real): real {
                 const left = Math.ceil(origin.x * dpr);
                 const right = Math.floor((origin.x + parent.width - width) * dpr);
-                return (left + Math.round((right - left) * root.tickPosition)) / dpr - origin.x;
+                return (left + Math.round((right - left) * fraction)) / dpr - origin.x;
             }
+
+            visible: root.tickPosition >= 0
+            x: positionX(root.tickPosition)
             y: (Math.round(origin.y * dpr) - Math.round(root.tickOverhang * dpr)) / dpr - origin.y
             width: Math.round(1.5 * dpr) / dpr
             height: {
