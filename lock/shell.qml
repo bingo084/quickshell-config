@@ -36,7 +36,7 @@ ShellRoot {
     PamContext {
         id: pam
         // The password-login stack also unlocks the GNOME login keyring.
-        config: "sddm"
+        config: "login"
 
         onPamMessage: {
             if (responseRequired && root.pendingResponse.length) {
