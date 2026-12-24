@@ -69,8 +69,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width, sourceSize.width)
                                 height: Math.min(parent.height, sourceSize.height)
-                                entryId: content.modelData.id
-                                format: content.modelData.imageFormat
+                                entry: content.modelData
                                 decodeSize: 1800
                             }
                             Text {

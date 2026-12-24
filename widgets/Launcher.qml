@@ -267,8 +267,7 @@ PanelWindow { // qmllint disable uncreatable-type
                                 anchors.fill: parent
                                 active: result.imageFormat !== "" && result.y < results.contentY + results.height && result.y + result.height > results.contentY
                                 sourceComponent: ClipboardImage {
-                                    entryId: result.modelData.id
-                                    format: result.imageFormat
+                                    entry: result.modelData
                                 }
                             }
                         }

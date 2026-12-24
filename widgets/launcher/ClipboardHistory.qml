@@ -25,7 +25,9 @@ Process {
                     id: match[1],
                     name: image ? `${image[2].toUpperCase()} · ${image[3]} × ${image[4]} · ${image[1]}` : match[2],
                     file: /^(?:(?:copy|cut) )?file:\/\/(?:localhost)?\//i.test(match[2]),
-                    imageFormat: image?.[2].toLowerCase() ?? ""
+                    imageFormat: image?.[2].toLowerCase() ?? "",
+                    imageWidth: Number(image?.[3] ?? 0),
+                    imageHeight: Number(image?.[4] ?? 0)
                 });
             }
             root.entries = entries;
