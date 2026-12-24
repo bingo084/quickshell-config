@@ -63,7 +63,8 @@ def paste():
         if not window:
             return
         if window.get("app_id") == "kitty" and window.get("pid"):
-            subprocess.run(["kitten", "@", "--to", f"unix:@mykitty-{window['pid']}", "action", "paste_from_clipboard"], check=True)
+            socket = f"unix:{os.environ['XDG_RUNTIME_DIR']}/kitty-{window['pid']}"
+            subprocess.run(["kitten", "@", "--to", socket, "action", "paste_from_clipboard"], check=True)
             return
     elif os.getenv("HYPRLAND_INSTANCE_SIGNATURE"):
         subprocess.run([os.path.expanduser("~/bin/wtype-paste")], check=True)
