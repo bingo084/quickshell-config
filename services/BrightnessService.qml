@@ -17,14 +17,15 @@ Singleton {
     property string output
 
     Component.onCompleted: {
-        CommandService.run(["brightnessctl", "-c", "backlight", "-m"]).then(result => {
-            const text = result.stdout.trim();
-            const fields = text.split("\n")[0].split(",");
-            if (fields.length < 5 || fields[0] === "")
-                throw new Error("Unexpected brightnessctl output: " + text);
-            root.device = fields[0];
-            return CommandService.run(["readlink", "-f", `/sys/class/backlight/${root.device}`]);
+        CommandService.run(["ls", "-1", "/sys/class/backlight"]).then(result => {
+            const device = result.stdout.trim().split("\n")[0];
+            if (!device)
+                return;
+            root.device = device;
+            return CommandService.run(["readlink", "-f", `/sys/class/backlight/${device}`]);
         }).then(result => {
+            if (!result)
+                return;
             const path = result.stdout.trim();
             const match = path.match(/\/card\d+-([^/]+)\//);
             if (!match)
