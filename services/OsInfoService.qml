@@ -16,6 +16,6 @@ Singleton {
     }
 
     function logo() {
-        return Quickshell.iconPath("/usr/share/pixmaps/" + get("LOGO") + ".svg", get("LOGO"));
+        return Quickshell.iconPath(get("LOGO"));
     }
 }
