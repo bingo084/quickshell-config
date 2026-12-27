@@ -20,7 +20,7 @@ BarButton {
         {
             icon: "media-playlist-shuffle-symbolic",
             label: "Shuffle",
-            command: ["systemctl", "--user", "start", "update-wallpaper.service"]
+            command: ["systemctl", "--user", "start", "wallpaper-switch.service"]
         },
         {
             separator: true
