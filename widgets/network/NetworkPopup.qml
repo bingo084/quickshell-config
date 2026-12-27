@@ -241,16 +241,18 @@ Singleton {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.page === "share" ? "Share network" : root.page === "details" ? "Network details" : root.page === "hidden" ? "Join other network" : root.page === "password" ? "Join network" : "Wi-Fi"
+                    text: root.page === "share" ? "Share network" : root.page === "details" ? "Network details" : root.page === "hidden" ? "Join other network" : root.page === "password" ? "Join network" : "Network"
                     color: Theme.textPrimary
                     font.pixelSize: 14
                     font.weight: Font.DemiBold
                 }
 
                 Switch {
-                    visible: root.page === "list"
+                    visible: root.page === "list" && NetworkService.adapter !== null
+                    text: "Wi-Fi"
+                    font.pixelSize: 12
                     checked: Networking.wifiEnabled
-                    enabled: NetworkService.adapter !== null && Networking.wifiHardwareEnabled
+                    enabled: Networking.wifiHardwareEnabled
                     onToggled: Networking.wifiEnabled = checked
                 }
             }
@@ -278,11 +280,13 @@ Singleton {
                             Layout.fillWidth: true
                             spacing: 0
                             Text {
+                                Layout.fillWidth: true
                                 text: "Ethernet"
                                 color: Theme.textPrimary
                                 font.pixelSize: 13
                             }
                             Text {
+                                Layout.fillWidth: true
                                 text: "Connected"
                                 color: Theme.textSecondary
                                 font.pixelSize: 11
@@ -299,8 +303,8 @@ Singleton {
                 Text {
                     Layout.fillWidth: true
                     Layout.margins: 8
-                    visible: NetworkService.adapter === null || !Networking.wifiEnabled || !Networking.wifiHardwareEnabled
-                    text: NetworkService.adapter === null ? "No Wi-Fi adapter" : !Networking.wifiHardwareEnabled ? "Wi-Fi is blocked" : "Wi-Fi is off"
+                    visible: NetworkService.adapter === null ? NetworkService.wired === null : !Networking.wifiEnabled || !Networking.wifiHardwareEnabled
+                    text: NetworkService.adapter === null ? "No network connection" : !Networking.wifiHardwareEnabled ? "Wi-Fi is blocked" : "Wi-Fi is off"
                     color: Theme.textSecondary
                     font.pixelSize: 12
                 }
@@ -318,13 +322,13 @@ Singleton {
                 }
 
                 Separator {
-                    visible: NetworkService.wifiNetwork !== null || NetworkService.wired !== null
+                    visible: networkList.visible && (NetworkService.wifiNetwork !== null || NetworkService.wired !== null)
                     Layout.topMargin: 4
                     Layout.bottomMargin: 4
                 }
 
                 RowLayout {
-                    visible: NetworkService.adapter !== null && Networking.wifiEnabled && Networking.wifiHardwareEnabled
+                    visible: networkList.visible
                     Layout.leftMargin: 8
 
                     Text {
