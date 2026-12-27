@@ -32,6 +32,7 @@ Singleton {
         property var restoring: ({})
         property var resetKeys: ({})
         property int quotaRequest: 0
+        property bool accountReadFailed: false
     }
 
     function request(method, params = {}) {
@@ -58,6 +59,15 @@ Singleton {
         request("config/read");
         request("account/read");
         request("thread/loaded/list");
+    }
+
+    function refreshUsage() {
+        if (!connected || Object.values(state.pending).some(request => request.method === "account/read"))
+            return;
+        if (state.accountReadFailed)
+            request("account/read");
+        else
+            refreshQuota();
     }
 
     function refreshQuota(force = false) {
@@ -298,6 +308,8 @@ Singleton {
         if (restoringRequest && restoring?.requestId !== message.id)
             return;
         if (message.error) {
+            if (method === "account/read")
+                state.accountReadFailed = true;
             if (method === "account/rateLimitResetCredit/consume") {
                 resetResult = {
                     creditId: pending.params.creditId,
@@ -331,6 +343,9 @@ Singleton {
             readProvider(result.config);
             break;
         case "account/read":
+            if (state.accountReadFailed)
+                error = "";
+            state.accountReadFailed = false;
             account = result.account;
             if (account?.type === "chatgpt") {
                 refreshQuota();
@@ -435,7 +450,7 @@ Singleton {
         target: NetworkService
 
         function onReady() {
-            root.refreshQuota();
+            root.refreshUsage();
         }
     }
 
@@ -478,6 +493,7 @@ Singleton {
             state.questions = {};
             state.restoring = {};
             root.error = "Codex daemon disconnected.";
+            state.accountReadFailed = false;
             subscriptionRetry.stop();
         }
     }
@@ -500,6 +516,6 @@ Singleton {
         interval: 300000
         running: root.connected
         repeat: true
-        onTriggered: root.refreshQuota()
+        onTriggered: root.refreshUsage()
     }
 }
