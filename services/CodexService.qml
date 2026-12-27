@@ -64,7 +64,8 @@ Singleton {
     function refreshUsage() {
         if (!connected || Object.values(state.pending).some(request => request.method === "account/read"))
             return;
-        if (state.accountReadFailed)
+        // A successful startup read can still return a null account.
+        if (state.accountReadFailed || account == null)
             request("account/read");
         else
             refreshQuota();
