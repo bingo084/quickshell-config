@@ -3,13 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.impl
 import qs.config
-import qs.services
 
 Item {
     id: root
     property string name
     property url source
-    property string theme
     property real size
     property real padding: size > 0 ? (size - implicitSize) / 2 : 0
     property alias color: image.color
@@ -25,11 +23,11 @@ Item {
 
     IconImage {
         id: image
-        readonly property var resolved: IconService.resolve(root.name, root.source, root.theme)
+        readonly property string imageUrl: root.source.toString() || (root.name.startsWith("assets/") ? Qt.resolvedUrl(`../${root.name}.svg`).toString() : "")
         anchors.fill: parent
         anchors.margins: root.padding
-        name: resolved.name
-        source: resolved.source
+        name: imageUrl ? "" : root.name
+        source: imageUrl
         sourceSize.width: Math.max(0, Math.min(width, height))
         sourceSize.height: Math.max(0, Math.min(width, height))
         color: Theme.textPrimary

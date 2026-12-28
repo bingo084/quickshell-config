@@ -111,7 +111,7 @@ ColumnLayout {
             variant: Button.Filled
             visible: root.wifi !== null && (NetworkService.usesPassword(root.wifi) || root.wifi.security === WifiSecurityType.Open)
             enabled: root.wifi !== null && !root.wifi.stateChanging && (root.wifi.security === WifiSecurityType.Open || root.profile !== null && (!root.wifi.connected || root.values !== null))
-            iconName: "qr-code"
+            iconName: "assets/qr-code"
             onClicked: root.shareRequested()
             tooltip.text: "Share network"
         }

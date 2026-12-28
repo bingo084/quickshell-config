@@ -259,7 +259,6 @@ PanelWindow { // qmllint disable uncreatable-type
                                 visible: !thumb.item || thumb.item.status !== Image.Ready
                                 implicitSize: 24
                                 color: result.modelData && !LauncherService.clipboardMode ? "transparent" : Theme.textSecondary
-                                theme: result.modelData && !LauncherService.clipboardMode ? "hicolor" : ""
                                 source: appIcon.startsWith("/") ? "file://" + appIcon : ""
                                 name: result.imageFormat ? "image-x-generic-symbolic" : result.file ? "text-x-generic-symbolic" : LauncherService.clipboardMode ? "edit-paste-symbolic" : result.modelData ? appIcon || "application-x-executable" : "system-search-symbolic"
                             }

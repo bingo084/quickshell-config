@@ -1,5 +1,5 @@
 //@ pragma Env QT_IM_MODULES = compose
-//@ pragma IconTheme MoreWaita
+//@ pragma IconTheme HiTahoe
 pragma ComponentBehavior: Bound
 
 import QtCore

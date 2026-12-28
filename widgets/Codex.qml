@@ -85,7 +85,7 @@ BarButton {
 
         Icon {
             id: codexIcon
-            name: "openai"
+            name: "assets/openai"
             spinning: CodexService.busy && !root.waiting
             pulsing: root.waiting
             showBadge: root.waiting || root.expiryLevel > 0

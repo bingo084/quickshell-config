@@ -132,7 +132,6 @@ Button {
                 implicitSize: 36
                 name: root.snapshot.appIcon || "dialog-information-symbolic"
                 source: root.record.image || (root.snapshot.appIcon.startsWith("/") ? "file://" + root.snapshot.appIcon : root.snapshot.appIcon.includes("://") ? root.snapshot.appIcon : "")
-                theme: "hicolor"
                 color: root.snapshot.appIcon || root.record.image ? "transparent" : Theme.textSecondary
                 Tooltip {
                     anchorItem: appIcon

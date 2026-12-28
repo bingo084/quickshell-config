@@ -29,7 +29,6 @@ RowLayout {
             }
             content: Icon {
                 color: "transparent"
-                theme: "hicolor"
                 source: trayButton.modelData.icon
             }
         }

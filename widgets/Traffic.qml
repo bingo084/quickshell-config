@@ -15,7 +15,7 @@ RowLayout {
     Icon {
         readonly property string direction: TrafficService.rxBps === TrafficService.txBps ? "transmit-receive" : TrafficService.rxBps > TrafficService.txBps ? "receive" : "transmit"
 
-        name: `network-${direction}-symbolic`
+        name: `assets/network-${direction}-symbolic`
     }
 
     Text {

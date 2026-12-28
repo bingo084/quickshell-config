@@ -53,12 +53,12 @@ BarButton {
         Icon {
             id: weatherIcon
             readonly property string code: WeatherService.current?.condition?.code ?? "999"
-            name: `qweather/${weatherIcon.code}`
+            name: `assets/qweather/${weatherIcon.code}`
             color: WeatherService.error !== "" ? Theme.warning : Theme.textPrimary
             Icon {
                 anchors.fill: parent
                 visible: weatherIcon.status === Image.Error
-                name: "qweather/999"
+                name: "assets/qweather/999"
                 color: weatherIcon.color
             }
         }
@@ -130,7 +130,7 @@ BarButton {
                     spacing: 10
                     Icon {
                         implicitSize: 36
-                        name: weatherIcon.status === Image.Error ? "qweather/999" : weatherIcon.name
+                        name: weatherIcon.status === Image.Error ? "assets/qweather/999" : weatherIcon.name
                     }
                     Text {
                         color: Theme.textPrimary

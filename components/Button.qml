@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import qs.config
-import qs.services
 
 Controls.Button {
     id: root
@@ -15,7 +14,7 @@ Controls.Button {
     property int variant: Button.Plain
     property real size
     property string iconName
-    readonly property var resolvedIcon: IconService.resolve(root.iconName)
+    readonly property string imageUrl: iconName.startsWith("assets/") ? Qt.resolvedUrl(`../${iconName}.svg`).toString() : ""
     property alias radius: background.radius
     property alias cursorShape: pointer.cursorShape
     property alias tooltip: hint
@@ -27,8 +26,8 @@ Controls.Button {
     icon.color: palette.buttonText
     icon.width: 16
     icon.height: 16
-    icon.name: resolvedIcon.name
-    icon.source: resolvedIcon.source
+    icon.name: imageUrl ? "" : iconName
+    icon.source: imageUrl
 
     Behavior on palette.buttonText {
         ColorAnimation {

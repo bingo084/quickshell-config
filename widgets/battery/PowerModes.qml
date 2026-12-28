@@ -10,17 +10,17 @@ SegmentedControl {
     model: [
         {
             tooltip: "Power Saver",
-            icon: "power-saver-symbolic",
+            icon: "assets/power-saver-symbolic",
             profile: PowerProfile.PowerSaver
         },
         {
             tooltip: "Balanced",
-            icon: "power-balanced-symbolic",
+            icon: "assets/power-balanced-symbolic",
             profile: PowerProfile.Balanced
         },
         {
             tooltip: "Performance",
-            icon: "power-performance-symbolic",
+            icon: "assets/power-performance-symbolic",
             profile: PowerProfile.Performance,
             enabled: PowerProfiles.hasPerformanceProfile
         }
