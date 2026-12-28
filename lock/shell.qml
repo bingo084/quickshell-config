@@ -2,6 +2,7 @@
 //@ pragma IconTheme MoreWaita
 pragma ComponentBehavior: Bound
 
+import QtCore
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pam
@@ -70,7 +71,9 @@ ShellRoot {
         id: lock
 
         WlSessionLockSurface {
-            LockScreen {
+            AuthScreen {
+                userName: Quickshell.env("USER")
+                homePath: StandardPaths.writableLocation(StandardPaths.HomeLocation)
                 anchors.fill: parent
                 checking: root.checking
                 authenticated: root.authenticated

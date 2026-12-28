@@ -1,11 +1,12 @@
 pragma ComponentBehavior: Bound
 
-import QtCore
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
 import Quickshell.Widgets
 
 Rectangle {
@@ -15,9 +16,12 @@ Rectangle {
     required property bool authenticated
     required property string prompt
     required property string errorMessage
+    required property string homePath
+    required property string userName
     signal submitted(string response)
     signal edited
-    readonly property string homePath: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+    property bool greeter: false
+    property bool capsLock: false
     property bool showingPassword
     property real passwordReveal: showingPassword ? 1 : 0
     property real appearance: 0
@@ -49,6 +53,32 @@ Rectangle {
         password.clear();
     }
 
+    // Read the keyboard LEDs on entry and after the compositor processes Caps Lock.
+    Process {
+        id: caps
+        command: ["/bin/sh", "-c", "grep -qs '^1$' /sys/class/leds/*::capslock/brightness"]
+        running: true
+        onExited: code => root.capsLock = code === 0
+    }
+    Timer {
+        id: refreshCaps
+        interval: 80
+        onTriggered: caps.running = true
+    }
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Escape && power.pending) {
+            power.reset();
+            event.accepted = true;
+        }
+        if (event.key === Qt.Key_CapsLock)
+            refreshCaps.restart();
+        if (root.greeter && (event.key === Qt.Key_MonBrightnessUp || event.key === Qt.Key_MonBrightnessDown)) {
+            Quickshell.execDetached(["brightnessctl", "-c", "backlight", "-e4", "-n2", "set",
+                event.key === Qt.Key_MonBrightnessUp ? "1%+" : "1%-"]);
+            event.accepted = true;
+        }
+    }
+
     SystemClock {
         id: clock
         // The clock timer pauses during suspend. Tick every second so the lock
@@ -56,7 +86,7 @@ Rectangle {
         precision: SystemClock.Seconds
     }
 
-    LockWallpaper {
+    AuthWallpaper {
         anchors.fill: parent
         wallpaperSource: root.homePath + "/.cache/wallpaper.jpg"
         clockArea: Qt.rect(clockGroup.x, clockGroup.y, clockGroup.width, clockGroup.height)
@@ -96,9 +126,33 @@ Rectangle {
         NumberAnimation { target: root; property: "rejectOffset"; to: 0; duration: 65; easing.type: Easing.OutCubic }
     }
 
-    TapHandler {
+    MouseArea {
+        anchors.fill: parent
         enabled: !root.showingPassword
-        onTapped: root.reveal()
+        onClicked: root.reveal()
+    }
+
+    ShadowedText {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 24
+        readonly property var battery: UPower.displayDevice
+        visible: battery.ready && battery.isPresent
+        opacity: root.appearance * (1 - root.completion)
+        text: (battery.state === UPowerDeviceState.Charging ? "⚡ " : "") + Math.round(battery.percentage * 100) + "%"
+        color: "white"
+        font.pixelSize: 14
+    }
+
+    PowerActions {
+        id: power
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 24
+        opacity: root.appearance * (1 - root.completion)
+        enabled: !root.checking && !root.authenticated
+        onFinished: password.forceActiveFocus()
+        onSuspending: password.clear()
     }
 
     Column {
@@ -155,7 +209,7 @@ Rectangle {
                 }
             }
             ShadowedText {
-                text: Quickshell.env("USER")
+                text: root.userName
                 font.pixelSize: 15
                 font.weight: Font.Medium
                 color: "#fafafa"
@@ -197,13 +251,15 @@ Rectangle {
                     background: Item {}
                     onAccepted: root.showingPassword ? root.submit() : root.reveal()
                     onTextEdited: {
+                        if (power.pending)
+                            power.reset();
                         root.edited();
                         root.reveal();
                     }
                     KeyNavigation.tab: root.showingPassword ? null : revealButton
                     Keys.priority: Keys.AfterItem
                     Keys.onPressed: event => {
-                        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+                        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab && event.key !== Qt.Key_MonBrightnessUp && event.key !== Qt.Key_MonBrightnessDown)
                             root.reveal();
                     }
                 }
@@ -217,7 +273,7 @@ Rectangle {
                     height: 32
                     padding: 8
                     display: Controls.AbstractButton.IconOnly
-                    text: "Unlock"
+                    text: root.greeter ? "Log in" : "Unlock"
                     enabled: root.showingPassword && !root.authenticated && !root.checking && password.length > 0
                     palette.buttonText: "white"
                     icon.color: "white"
@@ -249,7 +305,7 @@ Rectangle {
             Layout.minimumHeight: fontMetrics.height
             FontMetrics { id: fontMetrics; font: authFeedback.font }
             opacity: root.passwordReveal * (1 - root.completion)
-            text: root.checking ? "Checking…" : root.errorMessage
+            text: root.checking ? "Checking…" : root.errorMessage || (root.capsLock ? "⇪ Caps Lock" : "")
             font.pixelSize: 12
             color: root.errorMessage.length > 0 ? "#ffd1c9" : "#e8eaec"
         }
