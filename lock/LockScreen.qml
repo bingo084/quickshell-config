@@ -152,20 +152,19 @@ Rectangle {
     Column {
         id: clockGroup
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.height * 0.136
-        spacing: -Math.round(clockTime.font.pixelSize * 0.26)
+        y: Math.round(root.height * 0.12)
+        spacing: -11
         opacity: root.appearance * (1 - root.completion)
         transform: Translate { y: 8 * (1 - root.appearance) - 6 * root.completion }
 
         ShadowedText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDate(clock.date, "dddd, MMMM d")
-            font.pixelSize: 16
+            font.pixelSize: 20
             font.weight: Font.Medium
             color: "#f6f7f8"
         }
         ShadowedText {
-            id: clockTime
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatTime(clock.date, "HH:mm")
             font.pixelSize: Math.max(64, Math.min(120, root.height * 0.156))
@@ -179,7 +178,7 @@ Rectangle {
         id: authLayout
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.max(26, root.height * 0.11)
+        anchors.bottomMargin: Math.max(26, Math.round(root.height * 0.05))
         width: 256
         spacing: 8
         opacity: root.appearance
