@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtCore
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Effects
@@ -16,11 +17,9 @@ Rectangle {
     required property bool authenticated
     required property string prompt
     required property string errorMessage
-    required property string homePath
-    required property string userName
     signal submitted(string response)
     signal edited
-    property bool greeter: false
+    readonly property string homePath: StandardPaths.writableLocation(StandardPaths.HomeLocation)
     property bool capsLock: false
     property bool showingPassword
     property real passwordReveal: showingPassword ? 1 : 0
@@ -72,11 +71,6 @@ Rectangle {
         }
         if (event.key === Qt.Key_CapsLock)
             refreshCaps.restart();
-        if (root.greeter && (event.key === Qt.Key_MonBrightnessUp || event.key === Qt.Key_MonBrightnessDown)) {
-            Quickshell.execDetached(["brightnessctl", "-c", "backlight", "-e4", "-n2", "set",
-                event.key === Qt.Key_MonBrightnessUp ? "1%+" : "1%-"]);
-            event.accepted = true;
-        }
     }
 
     SystemClock {
@@ -86,7 +80,7 @@ Rectangle {
         precision: SystemClock.Seconds
     }
 
-    AuthWallpaper {
+    LockWallpaper {
         anchors.fill: parent
         wallpaperSource: root.homePath + "/.cache/wallpaper.jpg"
         clockArea: Qt.rect(clockGroup.x, clockGroup.y, clockGroup.width, clockGroup.height)
@@ -209,7 +203,7 @@ Rectangle {
                 }
             }
             ShadowedText {
-                text: root.userName
+                text: Quickshell.env("USER")
                 font.pixelSize: 15
                 font.weight: Font.Medium
                 color: "#fafafa"
@@ -259,7 +253,7 @@ Rectangle {
                     KeyNavigation.tab: root.showingPassword ? null : revealButton
                     Keys.priority: Keys.AfterItem
                     Keys.onPressed: event => {
-                        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab && event.key !== Qt.Key_MonBrightnessUp && event.key !== Qt.Key_MonBrightnessDown)
+                        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
                             root.reveal();
                     }
                 }
@@ -273,7 +267,7 @@ Rectangle {
                     height: 32
                     padding: 8
                     display: Controls.AbstractButton.IconOnly
-                    text: root.greeter ? "Log in" : "Unlock"
+                    text: "Unlock"
                     enabled: root.showingPassword && !root.authenticated && !root.checking && password.length > 0
                     palette.buttonText: "white"
                     icon.color: "white"

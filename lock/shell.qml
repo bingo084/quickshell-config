@@ -2,7 +2,6 @@
 //@ pragma IconTheme HiTahoe
 pragma ComponentBehavior: Bound
 
-import QtCore
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pam
@@ -71,9 +70,7 @@ ShellRoot {
         id: lock
 
         WlSessionLockSurface {
-            AuthScreen {
-                userName: Quickshell.env("USER")
-                homePath: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+            LockScreen {
                 anchors.fill: parent
                 checking: root.checking
                 authenticated: root.authenticated
