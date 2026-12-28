@@ -243,7 +243,7 @@ PanelWindow { // qmllint disable uncreatable-type
                     width: results.width
                     height: results.rowHeight
                     radius: 5
-                    color: ListView.isCurrentItem ? Theme.controlBackground : mouse.containsMouse ? Theme.hoverOverlay : "transparent"
+                    color: ListView.isCurrentItem ? Qt.alpha(Theme.accent, 0.22) : mouse.containsMouse ? Theme.controlBackground : "transparent"
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 10
