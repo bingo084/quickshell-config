@@ -32,7 +32,6 @@ Item {
         source: resolved.source
         sourceSize.width: Math.max(0, Math.min(width, height))
         sourceSize.height: Math.max(0, Math.min(width, height))
-        cache: name === ""
         color: Theme.textPrimary
 
         NumberAnimation on rotation {

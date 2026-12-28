@@ -20,6 +20,7 @@ Controls.Button {
     property alias cursorShape: pointer.cursorShape
     property alias tooltip: hint
 
+    font.pixelSize: Theme.defaultFontSize
     padding: size > 0 ? (size - icon.width) / 2 : 6
     opacity: enabled ? 1 : 0.5
     palette.buttonText: checked ? Theme.accent : variant === Button.Accent ? Theme.textOnAccent : Theme.textPrimary
@@ -28,14 +29,6 @@ Controls.Button {
     icon.height: 16
     icon.name: resolvedIcon.name
     icon.source: resolvedIcon.source
-    icon.cache: false
-
-    Binding {
-        target: root
-        property: "icon.name"
-        value: ""
-        when: IconService.refreshing
-    }
 
     Behavior on palette.buttonText {
         ColorAnimation {

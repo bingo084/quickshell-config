@@ -1,4 +1,5 @@
 //@ pragma Env QT_IM_MODULES = compose
+//@ pragma IconTheme MoreWaita
 pragma ComponentBehavior: Bound
 
 import QtQuick

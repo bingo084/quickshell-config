@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma IconTheme MacTahoe
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

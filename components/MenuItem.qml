@@ -12,6 +12,7 @@ Controls.MenuItem {
     property int checkState: checked ? Qt.Checked : Qt.Unchecked
 
     Layout.fillWidth: true
+    font.pixelSize: Theme.defaultFontSize
     implicitHeight: 30
     opacity: enabled ? 1 : 0.5
     indicator: null

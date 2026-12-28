@@ -218,10 +218,12 @@ BarButton {
 
                 FontMetrics {
                     id: regularMetrics
+                    font.pixelSize: Theme.defaultFontSize
                 }
 
                 FontMetrics {
                     id: demiBoldMetrics
+                    font.pixelSize: Theme.defaultFontSize
                     font.weight: Font.DemiBold
                 }
 

@@ -5,6 +5,7 @@ import qs.config
 Controls.Switch {
     id: root
 
+    font.pixelSize: Theme.defaultFontSize
     spacing: 12
     opacity: enabled ? 1 : 0.5
 

@@ -3,30 +3,10 @@ pragma Singleton
 import QtCore
 import QtQml
 import Quickshell
-import Quickshell.Io
 
 Singleton {
     id: root
     property var files
-    property bool refreshing: false
-
-    FileView {
-        path: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/qt6ct/qt6ct.conf"
-        preload: true
-        watchChanges: true
-        printErrors: false
-        onFileChanged: refreshDelay.restart()
-    }
-
-    Timer {
-        id: refreshDelay
-        // qt6ct applies icon theme changes after a three-second debounce.
-        interval: 3500
-        onTriggered: {
-            root.refreshing = true;
-            Qt.callLater(() => root.refreshing = false);
-        }
-    }
 
     Component.onCompleted: {
         CommandService.run(["find", Quickshell.shellPath("assets"), "-type", "f", "-name", "*.svg"], [0, 1]).then(result => {
@@ -67,8 +47,8 @@ Singleton {
             name = "gamepad-symbolic";
         const file = root.files?.[name];
         return {
-            name: file || root.refreshing ? "" : name,
-            source: file || (root.refreshing && name ? "" : source)
+            name: file ? "" : name,
+            source: file || source
         };
     }
 

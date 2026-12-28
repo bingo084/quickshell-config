@@ -42,6 +42,8 @@ Singleton {
     readonly property color shadow: Qt.alpha("#000000", dark ? 0.33 : 0.12)
     readonly property color scrim: "#66000000"
 
+    readonly property int defaultFontSize: 13
+
     readonly property int barHeight: 30
     readonly property int barItemRadius: 4
     readonly property int popupRadius: 8
