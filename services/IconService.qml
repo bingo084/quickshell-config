@@ -6,26 +6,17 @@ import Quickshell
 
 Singleton {
     id: root
-    property var files
-
-    Component.onCompleted: {
-        CommandService.run(["find", Quickshell.shellPath("assets"), "-type", "f", "-name", "*.svg"], [0, 1]).then(result => {
-            if (result.exitCode === 1)
-                console.warn("Icon scan failed:", result.stderr.trim());
-            const files = {};
-            const assetsPath = Quickshell.shellPath("assets") + "/";
-            for (const path of result.stdout.trim().split("\n")) {
-                if (!path)
-                    continue;
-                const name = path.substring(assetsPath.length).replace(/\.svg$/, "");
-                files[name] = "file://" + path;
-            }
-            root.files = files;
-        }).catch(error => {
-            root.files = {};
-            console.warn("Icon scan failed:", error.message);
-        });
-    }
+    // Resolve bundled icons before Qt searches the system theme on the first frame.
+    readonly property var bundled: new Set([
+        "network-receive-symbolic",
+        "network-transmit-symbolic",
+        "network-transmit-receive-symbolic",
+        "openai",
+        "power-balanced-symbolic",
+        "power-performance-symbolic",
+        "power-saver-symbolic",
+        "qr-code"
+    ])
 
     function resolve(name: string, source = "", theme = ""): var {
         source = source.toString();
@@ -45,10 +36,11 @@ Singleton {
             name = "on-screen-keyboard-symbolic";
         else if (name === "input-gaming-symbolic")
             name = "gamepad-symbolic";
-        const file = root.files?.[name];
+        if (root.bundled.has(name) || /^qweather\/\d+(-fill)?$/.test(name))
+            return { name: "", source: "file://" + Quickshell.shellPath("assets/" + name + ".svg") };
         return {
-            name: file ? "" : name,
-            source: file || source
+            name: name,
+            source: source
         };
     }
 
