@@ -7,12 +7,17 @@ import Quickshell.Networking
 Singleton {
     id: root
     readonly property WifiDevice adapter: (Networking.devices.values.find(device => device.type === DeviceType.Wifi && device.connected) ?? Networking.devices.values.find(device => device.type === DeviceType.Wifi)) ?? null // qmllint disable missing-property
-    readonly property WiredDevice wired: Networking.devices.values.find(device => device.type === DeviceType.Wired && device.connected) ?? null // qmllint disable missing-property
+    readonly property WiredDevice wired: {
+        const devices = Networking.devices.values.filter(device => device.type === DeviceType.Wired);
+        return devices.find(device => device.connected) ?? devices.find(device => device.state === ConnectionState.Connecting) ?? null;
+    }
     readonly property WifiDevice wifi: adapter?.connected ? adapter : null
     readonly property list<WifiNetwork> networks: adapter?.networks.values ?? [] // qmllint disable missing-property
     readonly property WifiNetwork wifiNetwork: wifi?.networks.values.find(network => network.connected) ?? null // qmllint disable missing-property
-    readonly property NetworkDevice device: wired ?? wifi
+    readonly property NetworkDevice device: wired?.connected ? wired : wifi
     readonly property bool online: device !== null && (!Networking.connectivityCheckEnabled || Networking.connectivity === NetworkConnectivity.Full)
+    readonly property string barIcon: (wired && (wired.connected || !wifiNetwork)) ? wiredIconName() : iconName(wifiNetwork)
+
     property var wifiLink: null
     property var wifiRequest: null
     signal ready
@@ -67,11 +72,15 @@ Singleton {
         });
     }
 
-    function iconName(network = root.wired?.network ?? root.wifiNetwork): string {
+    function wiredIconName(device = root.wired): string {
+        return !device ? "" : device.state === ConnectionState.Connecting ? "network-wired-acquiring-symbolic" : "network-wired-symbolic";
+    }
+
+    function iconName(network: Network): string {
         if (network === null)
             return "network-wireless-disconnected-symbolic";
         if (network.device.type === DeviceType.Wired)
-            return "network-wired-symbolic";
+            return wiredIconName(network.device);
         const wifi = network as WifiNetwork;
         const strength = wifi.signalStrength;
         const level = strength < 0.25 ? "weak" : strength < 0.5 ? "ok" : strength < 0.75 ? "good" : "excellent";

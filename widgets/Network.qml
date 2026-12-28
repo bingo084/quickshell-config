@@ -17,6 +17,6 @@ BarButton {
     }
 
     content: Icon {
-        name: NetworkService.iconName()
+        name: NetworkService.barIcon
     }
 }

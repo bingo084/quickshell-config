@@ -264,6 +264,7 @@ Singleton {
                 Button {
                     Layout.fillWidth: true
                     visible: NetworkService.wired !== null
+                    enabled: NetworkService.wired?.network?.connected ?? false
                     onClicked: {
                         root.selected = NetworkService.wired.network;
                         root.page = "details";
@@ -273,7 +274,7 @@ Singleton {
                         spacing: 8
                         Icon {
                             size: popup.controlSize
-                            name: "network-wired-symbolic"
+                            name: NetworkService.wiredIconName()
                             color: Theme.textSecondary
                         }
                         ColumnLayout {
@@ -287,7 +288,7 @@ Singleton {
                             }
                             Text {
                                 Layout.fillWidth: true
-                                text: "Connected"
+                                text: NetworkService.wired?.connected ? "Connected" : "Connecting…"
                                 color: Theme.textSecondary
                                 font.pixelSize: 11
                             }
