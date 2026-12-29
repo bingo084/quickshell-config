@@ -96,7 +96,7 @@ Rectangle {
         sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
         fillMode: Image.PreserveAspectCrop
         // Set the source once the target size is known to avoid a second decode.
-        Component.onCompleted: source = root.homePath + "/.cache/wallpaper.jpg"
+        Component.onCompleted: source = root.homePath + "/.cache/wallpaper/current.jpg"
     }
 
     ParallelAnimation {

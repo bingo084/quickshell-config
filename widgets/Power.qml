@@ -15,7 +15,7 @@ BarButton {
         {
             icon: "preferences-desktop-wallpaper-symbolic",
             label: "Wallpaper",
-            command: ["sh", "-c", "url=$(jq -er '.url // empty' \"$HOME/.cache/wallpaper.json\") && exec xdg-open \"$url\""]
+            command: ["sh", "-c", "read -r id < \"$HOME/.cache/wallpaper/current.id\" && exec xdg-open \"https://wallhaven.cc/w/$id\""]
         },
         {
             icon: "media-playlist-shuffle-symbolic",
