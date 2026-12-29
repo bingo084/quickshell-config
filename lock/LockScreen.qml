@@ -150,7 +150,7 @@ Rectangle {
         opacity: root.appearance * (1 - root.completion)
         text: (battery.state === UPowerDeviceState.Charging ? "⚡ " : "") + Math.round(battery.percentage * 100) + "%"
         color: "white"
-        font.pixelSize: 14
+        font.pixelSize: 16
     }
 
     PowerActions {
@@ -203,8 +203,8 @@ Rectangle {
             spacing: 8
             opacity: 1 - root.completion
             ClippingRectangle {
-                implicitWidth: 32
-                implicitHeight: 32
+                implicitWidth: 36
+                implicitHeight: 36
                 radius: width / 2
                 color: "transparent"
                 visible: avatar.status === Image.Ready
@@ -218,7 +218,7 @@ Rectangle {
             }
             ShadowedText {
                 text: Quickshell.env("USER")
-                font.pixelSize: 15
+                font.pixelSize: 18
                 font.weight: Font.Medium
                 color: "#fafafa"
             }
@@ -255,7 +255,7 @@ Rectangle {
                     placeholderText: root.prompt
                     color: "white"
                     placeholderTextColor: "#d0edf0f4"
-                    font.pixelSize: 14
+                    font.pixelSize: 16
                     background: Item {}
                     onAccepted: root.showingPassword ? root.submit() : root.reveal()
                     onTextEdited: {
@@ -314,7 +314,7 @@ Rectangle {
             FontMetrics { id: fontMetrics; font: authFeedback.font }
             opacity: root.passwordReveal * (1 - root.completion)
             text: root.checking ? "Checking…" : root.errorMessage || (root.capsLock ? "⇪ Caps Lock" : "")
-            font.pixelSize: 12
+            font.pixelSize: 14
             color: root.errorMessage.length > 0 ? "#ffd1c9" : "#e8eaec"
         }
     }
@@ -333,7 +333,7 @@ Rectangle {
         hoverEnabled: true
         padding: 0
         text: "Enter password"
-        font.pixelSize: 13
+        font.pixelSize: 15
         onClicked: root.reveal()
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         contentItem: ShadowedText {
