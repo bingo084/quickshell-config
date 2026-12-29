@@ -232,7 +232,7 @@ Rectangle {
                 anchors.fill: parent
                 opacity: root.passwordReveal * (1 - root.completion)
                 transform: Translate {
-                    x: root.rejectOffset
+                    x: root.rejectOffset + 9
                     y: 10 * (1 - root.passwordReveal) - 6 * root.completion
                 }
                 radius: 10
