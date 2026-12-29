@@ -24,13 +24,24 @@ Rectangle {
     property bool showingPassword
     property real passwordReveal: showingPassword ? 1 : 0
     property real appearance: 0
+    property real controlsAppearance: 0
+    readonly property real controlsOffset: 10 * (1 - controlsAppearance)
     property real completion: authenticated ? 1 : 0
     property real rejectOffset
 
-    Component.onCompleted: {
-        appearance = 1;
-        password.forceActiveFocus();
+    FileView {
+        path: root.homePath + "/.config/quickshell/config/colors.json"
+        blockLoading: true
+        onLoaded: {
+            try {
+                root.color = JSON.parse(text()).surface_container_dark ?? root.color;
+            } catch (error) {
+                // Matugen may be rewriting the palette during startup.
+            }
+        }
     }
+
+    Component.onCompleted: password.forceActiveFocus()
     onCheckingChanged: {
         if (checking)
             password.clear();
@@ -80,32 +91,36 @@ Rectangle {
         precision: SystemClock.Seconds
     }
 
-    LockWallpaper {
+    Image {
         anchors.fill: parent
-        wallpaperSource: root.homePath + "/.cache/wallpaper.jpg"
-        clockArea: Qt.rect(clockGroup.x, clockGroup.y, clockGroup.width, clockGroup.height)
-        authArea: Qt.rect(authLayout.x, authLayout.y, authLayout.width, authLayout.height)
-        completion: root.completion
-        opacity: root.appearance
+        sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
+        fillMode: Image.PreserveAspectCrop
+        // Set the source once the target size is known to avoid a second decode.
+        Component.onCompleted: source = root.homePath + "/.cache/wallpaper.jpg"
     }
 
-    component ShadowedText: Text {
-        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
-        style: layer.enabled ? Text.Normal : Text.Raised
-        styleColor: "#99000000"
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: "#d0000000"
-            blurMax: 8
-            shadowBlur: 0.28
-            shadowHorizontalOffset: 0
-            shadowVerticalOffset: 2
+    ParallelAnimation {
+        running: true
+        NumberAnimation { target: root; property: "appearance"; to: 1; duration: 340; easing.type: Easing.OutCubic }
+        SequentialAnimation {
+            PauseAnimation { duration: 65 }
+            NumberAnimation { target: root; property: "controlsAppearance"; to: 1; duration: 320; easing.type: Easing.OutCubic }
         }
     }
 
-    Behavior on appearance {
-        NumberAnimation { duration: 310; easing.type: Easing.OutCubic }
+    component ShadowedText: Text {
+        style: Text.Raised
+        styleColor: "#80000000"
+        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "#ce000000"
+            blurMax: 12
+            shadowBlur: 0.65
+            shadowVerticalOffset: 0.5
+        }
     }
+
     Behavior on passwordReveal {
         NumberAnimation { duration: 260; easing.type: Easing.InOutSine }
     }
@@ -142,15 +157,15 @@ Rectangle {
         id: power
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 24
-        opacity: root.appearance * (1 - root.completion)
+        anchors.rightMargin: 24
+        anchors.bottomMargin: 24 - root.controlsOffset
+        opacity: root.controlsAppearance * (1 - root.completion)
         enabled: !root.checking && !root.authenticated
         onFinished: password.forceActiveFocus()
         onSuspending: password.clear()
     }
 
     Column {
-        id: clockGroup
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(root.height * 0.12)
         spacing: -11
@@ -178,10 +193,10 @@ Rectangle {
         id: authLayout
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.max(26, Math.round(root.height * 0.05))
+        anchors.bottomMargin: Math.max(26, Math.round(root.height * 0.05)) - root.controlsOffset
         width: 256
         spacing: 8
-        opacity: root.appearance
+        opacity: root.controlsAppearance
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
@@ -312,7 +327,7 @@ Rectangle {
         anchors.bottom: authLayout.bottom
         anchors.bottomMargin: authFeedback.height + authLayout.spacing + 3
         width: 176
-        opacity: root.appearance * Math.max(0, 1 - 2 * root.passwordReveal)
+        opacity: root.controlsAppearance * Math.max(0, 1 - 2 * root.passwordReveal)
         visible: opacity > 0
         enabled: !root.showingPassword
         hoverEnabled: true
