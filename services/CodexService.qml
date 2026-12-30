@@ -8,6 +8,7 @@ import qs.components
 Singleton {
     id: root
     property var rateLimits
+    onRateLimitsChanged: quotaReset.schedule()
     property var resetCredits
     readonly property var availableResetCredits: (resetCredits?.credits ?? []).filter(credit => credit.status === "available")
     property var account
@@ -511,6 +512,34 @@ Singleton {
     Timer {
         id: cooldown
         interval: 5000
+    }
+
+    Timer {
+        id: quotaReset
+
+        function schedule() {
+            stop();
+            const now = Date.now();
+            let next = Infinity;
+            for (const window of [root.rateLimits?.primary, root.rateLimits?.secondary]) {
+                if (window?.resetsAt == null)
+                    continue;
+                // Allow a second for the reset, then retry once if the old window remains.
+                const first = window.resetsAt * 1000 + 1000;
+                const check = first > now ? first : first + 5000;
+                if (check > now)
+                    next = Math.min(next, check);
+            }
+            if (next < Infinity) {
+                interval = next - now;
+                start();
+            }
+        }
+
+        onTriggered: {
+            root.refreshQuota();
+            schedule();
+        }
     }
 
     Timer {
