@@ -66,13 +66,13 @@ Singleton {
 
     function summaryPrompt(packages): string {
         return [
-            "Summarize these pending NixOS unstable updates in Simplified Chinese.",
-            "Use the input revisions and package versions below to check upstream changes.",
-            "Check NixOS Discourse's Breaking changes announcement for unstable, NixOS and Nixpkgs release notes, and Home Manager news. Include only notices relevant to this update. If applicability depends on configuration, say which setting to check.",
-            "Prioritize manual steps, breaking changes and security fixes. Cite primary sources and flag uncertainty.",
-            "Flake inputs:",
+            "Research these pending NixOS unstable updates. Summarize them concisely in Simplified Chinese.",
+            "Use the flake revision ranges and package versions below. Check the NixOS Discourse thread Breaking changes announcement for unstable, NixOS and Nixpkgs release notes, Home Manager news and upstream changes. Include only relevant notices within these ranges.",
+            "Lead with required actions and breaking changes, then security and important bug fixes, visible changes, and a brief roundup of routine updates. State when to act and which configuration options determine applicability.",
+            "Group related packages by upstream project. Skip empty sections and generic advice. Cite primary sources for significant findings. Flag unverified ranges and avoid inferring enabled services from this partial package list.",
+            "Flake comparisons",
             ...root.inputs,
-            "Top-level package changes:",
+            "Top-level package changes",
             ...packages.map(row => row.name + " " + row.oldVersion + " → " + row.newVersion)
         ].join("\n");
     }

@@ -144,11 +144,12 @@ Singleton {
             return updates.length ? source + ":\n" + updates.join("\n") : "";
         }).filter(Boolean);
         return [
-            "Research the pending Arch Linux updates below and summarize them in Simplified Chinese.",
-            "Check upstream release notes or commits and relevant Arch or AUR packaging changes. Cover only changes after the installed version through the target version.",
-            "Interpret Arch epoch and pkgrel separately from the upstream version. For pkgrel-only bumps, check what changed in packaging. For Git snapshots, use the available commit refs and state when the exact range cannot be verified.",
-            "Start with any manual steps, breaking changes or security fixes. Highlight user-visible changes. Group routine updates and say when reliable notes are missing. Link to the primary source for each finding.",
-            "Each row lists the package, installed version, and target version.",
+            "Research these pending Arch Linux updates. Summarize them concisely in Simplified Chinese.",
+            "Check Arch Linux News, the Arch Security Tracker, upstream release notes or commits, and relevant official or AUR packaging changes. Report only findings that apply to the listed upgrades, after the installed version through the target version.",
+            "Separate epoch and pkgrel from the upstream version. For pkgrel-only changes, check packaging and rebuilds. For Git snapshots, use available commit references and flag unverifiable ranges.",
+            "Lead with required actions and breaking changes, then security and important bug fixes, visible changes, and a brief roundup of routine updates. State when each action is needed and who is affected.",
+            "Group split packages by upstream project. Skip empty sections and generic advice. Cite primary sources for significant findings and flag missing evidence.",
+            "Rows list package, installed version and target version.",
             ...sections
         ].join("\n\n");
     }
