@@ -18,9 +18,31 @@ Singleton {
     property bool refreshing: false
     property string error
 
-    function refresh() {
-        if (refreshing)
+    readonly property string network: {
+        if (!NetworkService.online)
+            return "";
+        if (NetworkService.wired?.connected)
+            return "wired:" + NetworkService.wired.name + ":" + (NetworkService.wired.network?.name ?? "");
+        const ssid = NetworkService.wifiNetwork?.name;
+        return ssid ? "wifi:" + ssid : "unknown";
+    }
+
+    onNetworkChanged: {
+        requestState.generation++;
+        networkDelay.restart();
+    }
+
+    function refresh(forceLocation = false) {
+        if (!NetworkService.online)
             return;
+        if (forceLocation)
+            requestState.cached = null;
+        if (refreshing) {
+            if (forceLocation)
+                networkDelay.restart();
+            return;
+        }
+        networkDelay.stop();
         refreshing = true;
         configFile.reload();
     }
@@ -61,8 +83,40 @@ Singleton {
         });
     }
 
+    function networkKey(): var {
+        if (!NetworkService.wired?.connected)
+            return Promise.resolve(network === "unknown" ? "" : network);
+        return NetworkService.queryDetails(NetworkService.wired).then(details => {
+            const uuid = details["GENERAL.CON-UUID"]?.[0];
+            return uuid ? "wired:" + uuid : "";
+        }).catch(() => "");
+    }
+
     function fetchWeather(config) {
-        return fetchLocation(config).then(location => root.fetchCurrent(config, location)).then(coordinates => root.fetchWeatherUrl(config, coordinates)).then(() => {
+        const generation = requestState.generation;
+        return networkKey().then(key => {
+            if (generation !== requestState.generation)
+                return;
+            const cached = requestState.cached;
+            const age = cached ? Date.now() - cached.time : -1;
+            if (key && cached?.key === key && age >= 0 && age < 24 * 60 * 60 * 1000)
+                return cached.location;
+            return root.fetchLocation(config).then(location => {
+                if (generation === requestState.generation)
+                    requestState.cached = {
+                        key,
+                        location,
+                        time: Date.now()
+                    };
+                return location;
+            });
+        }).then(location => {
+            if (generation === requestState.generation && location)
+                return root.fetchCurrent(config, location, generation);
+        }).then(coordinates => {
+            if (coordinates)
+                return root.fetchWeatherUrl(config, coordinates);
+        }).then(() => {
             root.refreshing = false;
         }).catch(error => root.fail(error.message));
     }
@@ -80,13 +134,15 @@ Singleton {
         });
     }
 
-    function fetchCurrent(config, location): var {
+    function fetchCurrent(config, location, generation): var {
         const coordinates = location.location;
         const position = coordinates.lat.toFixed(2) + "/" + coordinates.lng.toFixed(2);
         const url = "https://" + config.weather_host + "/weather/v1/current/" + position + "?lang=zh";
         return fetchJson(url, "Weather", config.weather_key).then(response => {
             if (!Number.isFinite(response?.temperature?.value))
                 throw new Error("Weather lookup failed or returned invalid temperature.");
+            if (generation !== requestState.generation)
+                return;
             root.location = location;
             current = Object.assign({}, response, {
                 fetchedAt: new Date()
@@ -119,11 +175,14 @@ Singleton {
         }
     }
 
-    Connections {
-        target: NetworkService
-
-        function onReady() {
-            root.refresh();
+    Timer {
+        id: networkDelay
+        interval: 2000
+        onTriggered: {
+            if (root.refreshing)
+                restart();
+            else
+                root.refresh();
         }
     }
 
@@ -132,7 +191,10 @@ Singleton {
         path: root.configPath
         printErrors: false
         onLoaded: {
-            root.refreshing = true;
+            networkDelay.stop();
+            root.refreshing = NetworkService.online;
+            if (!root.refreshing)
+                return;
             let config;
             try {
                 config = JSON.parse(configFile.text());
@@ -152,6 +214,8 @@ Singleton {
     QtObject {
         id: requestState
         property var request: null
+        property int generation: 0
+        property var cached: null
         property string linkPosition
     }
 

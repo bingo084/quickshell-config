@@ -13,7 +13,7 @@ BarButton {
             popup.toggle();
         } else if (mouse.button === Qt.RightButton) {
             popup.closeOthers();
-            WeatherService.refresh();
+            WeatherService.refresh(true);
         } else if (WeatherService.weatherUrl !== "") {
             popup.closeAll();
             Qt.openUrlExternally(WeatherService.weatherUrl);
@@ -104,7 +104,7 @@ BarButton {
                     chinese: true
                     updatedAt: details.current?.fetchedAt
                     refreshing: WeatherService.refreshing
-                    onRefreshRequested: WeatherService.refresh()
+                    onRefreshRequested: WeatherService.refresh(true)
                 }
             }
             Text {
