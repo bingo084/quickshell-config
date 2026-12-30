@@ -45,7 +45,7 @@ BarButton {
     }
 
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-    visible: UpdateService.news.length > 0 || UpdateService.checking || UpdateService.installerOpen || UpdateService.error !== "" || UpdateService.count > 0
+    visible: UpdateService.news.length > 0 || UpdateService.checking || UpdateService.installerOpen || UpdateService.error !== "" || UpdateService.hasUpdates
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton) {
             popup.closeOthers();
@@ -70,6 +70,7 @@ BarButton {
 
         Text {
             color: UpdateService.count >= 100 ? Theme.critical : UpdateService.count >= 50 ? Theme.warning : Theme.textPrimary
+            visible: !UpdateService.nixos || UpdateService.count > 0
             text: UpdateService.count
         }
     }
@@ -97,7 +98,7 @@ BarButton {
                     onRefreshRequested: UpdateService.refresh()
                 }
                 Button {
-                    visible: UpdateService.count > 0
+                    visible: UpdateService.hasUpdates
                     enabled: !UpdateService.checking
                     text: "Summarize updates in ChatGPT"
                     onClicked: {
@@ -118,7 +119,7 @@ BarButton {
                     tooltip.text: text + "\nCopies the prompt to the clipboard"
                 }
                 Button {
-                    visible: UpdateService.count > 0
+                    visible: UpdateService.hasUpdates
                     text: "Install updates"
                     enabled: !UpdateService.checking && !UpdateService.installerOpen
                     onClicked: {
@@ -138,6 +139,12 @@ BarButton {
 
             ListView {
                 id: packageList
+                // Let the wrapping header settle before resizing the popup.
+                implicitHeight: 0
+                onContentHeightChanged: Qt.callLater(updateHeight)
+                function updateHeight() {
+                    implicitHeight = Math.min(contentHeight, maximumHeight);
+                }
                 readonly property int versionWidth: 100
                 readonly property int nameWidth: {
                     let width = 0;
@@ -153,9 +160,10 @@ BarButton {
 
                 implicitWidth: nameWidth + 2 * versionWidth + 16
                 model: UpdateService.packages
-                section.property: "source"
+                section.property: UpdateService.nixos ? "" : "source"
 
                 header: ColumnLayout {
+                    onHeightChanged: Qt.callLater(packageList.positionViewAtBeginning)
                     width: packageList.contentWidth
 
                     ColumnLayout {
@@ -210,8 +218,8 @@ BarButton {
                         wrapMode: Text.Wrap
                     }
                     Text {
-                        visible: UpdateService.count === 0 && UpdateService.error === ""
-                        text: "No updates"
+                        visible: UpdateService.count === 0 && !UpdateService.checking && UpdateService.error === ""
+                        text: UpdateService.hasUpdates ? "No package version changes" : "No updates"
                         color: Theme.textSecondary
                     }
                 }
