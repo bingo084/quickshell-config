@@ -264,7 +264,7 @@ BarButton {
                         font.weight: packageRow.modelData.level === "normal" ? Font.Normal : Font.DemiBold
                         color: packageRow.modelData.level === "major" ? Theme.critical : Theme.textPrimary
                         text: packageRow.modelData.name
-                        url: UpdateService.link(packageRow.modelData.name)
+                        url: UpdateService.link(packageRow.modelData)
                         tooltip.atCursor: true
 
                         Text {

@@ -15,7 +15,6 @@ Singleton {
     // Activation can restart quickshell.service while update is still writing the lock.
     readonly property var installCommand: ["systemd-run", "--user", "--collect", "--expand-environment=no", "--wait", "--quiet", "kitty", "--title", "System update", "bash", "-c", "update; status=$?; printf '\\nPress Enter to close...'; read -r; exit $status"]
     readonly property string staleMessage: "Update check failed. Showing the last successful result."
-    readonly property var websites: ({})
     property var inputs: []
     property var groups: []
     property var updatedAt
@@ -51,6 +50,8 @@ Singleton {
             });
             const packages = changes.map(pkg => ({
                         name: pkg.name,
+                        homepage: pkg.homepage,
+                        changelog: pkg.changelog,
                         oldVersion: pkg.old.join(", ") || "—",
                         newVersion: pkg.new.join(", ") || "—"
                     }));
