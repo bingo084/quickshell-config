@@ -13,6 +13,7 @@ BarButton {
     id: root
     property date now: new Date()
     readonly property var windows: [CodexService.rateLimits?.primary, CodexService.rateLimits?.secondary]
+    onWindowsChanged: root.now = new Date()
     readonly property bool waiting: CodexService.waiting.length > 0
     readonly property int expiryLevel: Math.max(0, ...CodexService.availableResetCredits.map(credit => Credits.expiryLevel(credit, root.now)))
 
@@ -56,10 +57,14 @@ BarButton {
         if (window.resetsAt == null)
             return "Resets: --";
         const resetAt = new Date(window.resetsAt * 1000);
-        const time = Qt.formatDateTime(resetAt, resetAt.toDateString() === root.now.toDateString() ? ClockService.timeFormat : ClockService.dateTimeFormat);
-        const totalMinutes = Math.ceil((resetAt.getTime() - root.now.getTime()) / 60000);
-        if (totalMinutes <= 0)
+        const remainingMs = resetAt.getTime() - root.now.getTime();
+        const format = resetAt.toDateString() === root.now.toDateString() ? ClockService.timeFormat : ClockService.dateTimeFormat;
+        const time = Qt.formatDateTime(resetAt, window.usedPercent >= 100 || remainingMs <= 60000 ? format + ":ss" : format);
+        if (remainingMs <= 0)
             return `Reset pending · ${time}`;
+        if (remainingMs <= 60000)
+            return `Resets in ${Math.ceil(remainingMs / 1000)}s · ${time}`;
+        const totalMinutes = Math.ceil(remainingMs / 60000);
         const days = Math.floor(totalMinutes / 1440);
         const hours = Math.floor(totalMinutes % 1440 / 60);
         const minutes = totalMinutes % 60;
@@ -74,7 +79,19 @@ BarButton {
     }
 
     Timer {
-        interval: 60000
+        interval: {
+            let delay = 60000;
+            if (popup.visible) {
+                for (const window of root.windows) {
+                    const ms = window?.resetsAt * 1000 - root.now.getTime();
+                    if (ms > 60000)
+                        delay = Math.min(delay, ms - 60000);
+                    else if (ms > 0)
+                        delay = Math.min(delay, ms % 1000 || 1000);
+                }
+            }
+            return delay;
+        }
         running: true
         repeat: true
         onTriggered: root.now = new Date()
