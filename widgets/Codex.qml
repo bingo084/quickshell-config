@@ -8,12 +8,14 @@ import qs.config
 import qs.services
 import qs.widgets.codex
 import "codex/Credits.mjs" as Credits
+import "../services/QuotaHistory.mjs" as History
 
 BarButton {
     id: root
     property date now: new Date()
     readonly property var windows: [CodexService.rateLimits?.primary, CodexService.rateLimits?.secondary]
     onWindowsChanged: root.now = new Date()
+    readonly property real drop: root.windows.some(w => w?.windowDurationMins === 300) ? History.barDrop(CodexService.quotaHistory[300] ?? [], root.now.getTime()) : 0
     readonly property bool waiting: CodexService.waiting.length > 0
     readonly property int expiryLevel: Math.max(0, ...CodexService.availableResetCredits.map(credit => Credits.expiryLevel(credit, root.now)))
 
@@ -139,172 +141,218 @@ BarButton {
                 }
             }
         }
+
+        Text {
+            id: dropLabel
+            visible: History.level(root.drop) > 0
+            color: Theme.levelColor(History.level(root.drop), Theme.textSecondary)
+            text: "↓" + root.drop + "%"
+            font.pixelSize: 11
+            Tooltip {
+                anchorItem: dropLabel
+                text: "5-hour quota used in the last 15 minutes"
+            }
+        }
     }
 
     Popup {
         id: popup
         anchorItem: root
-        preferredWidth: 320
+        property int detailIndex: -1
+        readonly property bool details: detailIndex >= 0
+        preferredWidth: details ? 480 : 320
+        contentMargin: details ? 12 : 6
         onVisibleChanged: {
             if (visible) {
+                detailIndex = -1;
                 root.now = new Date();
                 CodexService.refresh();
             }
         }
 
-        Flickable {
-            spacing: 12
+        Item {
+            implicitHeight: popup.details ? usage.implicitHeight : overview.implicitHeight
 
-            ColumnLayout {
-                id: accountInfo
-                readonly property string type: ({
-                        chatgpt: "ChatGPT",
-                        apiKey: "API key",
-                        amazonBedrock: "Amazon Bedrock"
-                    })[CodexService.account?.type] ?? ""
-                visible: CodexService.account != null || CodexService.provider != null
-                spacing: 6
+            Loader {
+                id: usage
+                width: parent.width
+                active: popup.details && PopupHost.activePopup === popup
+                sourceComponent: UsagePanel {
+                    maximumHeight: popup.availableHeight
+                    windows: root.windows.filter(Boolean)
+                    history: CodexService.quotaHistory
+                    activity: CodexService.activity
+                    now: root.now
+                    selected: Math.max(0, popup.detailIndex)
+                    onBack: popup.detailIndex = -1
+                }
+            }
 
-                RowLayout {
-                    Text {
-                        id: accountHeading
-                        Layout.fillWidth: true
-                        text: CodexService.account?.email ?? CodexService.provider?.name ?? accountMode.text
-                        elide: Text.ElideRight
-                        font.pixelSize: 12
-                        color: Theme.textPrimary
+            Flickable {
+                id: overview
+                width: parent.width
+                visible: !popup.details
+                spacing: 4
+
+                ColumnLayout {
+                    id: accountInfo
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 6
+                    readonly property string type: ({
+                            chatgpt: "ChatGPT",
+                            apiKey: "API key",
+                            amazonBedrock: "Amazon Bedrock"
+                        })[CodexService.account?.type] ?? ""
+                    visible: CodexService.account != null || CodexService.provider != null
+                    spacing: 6
+
+                    RowLayout {
+                        Text {
+                            id: accountHeading
+                            Layout.fillWidth: true
+                            text: CodexService.account?.email ?? CodexService.provider?.name ?? accountMode.text
+                            elide: Text.ElideRight
+                            font.pixelSize: 12
+                            color: Theme.textPrimary
+                        }
+
+                        WrapperRectangle {
+                            visible: plan.text !== ""
+                            radius: 4
+                            color: Theme.selectedBackground
+                            margin: 2
+                            leftMargin: 6
+                            rightMargin: 6
+                            Text {
+                                id: plan
+                                text: (CodexService.account?.planType ?? "").replace(/_/g, " ")
+                                font.capitalization: Font.Capitalize
+                                font.pixelSize: 12
+                                color: Theme.accent
+                            }
+                        }
                     }
 
-                    WrapperRectangle {
-                        visible: plan.text !== ""
-                        radius: 4
-                        color: Theme.selectedBackground
-                        margin: 2
-                        leftMargin: 6
-                        rightMargin: 6
+                    Text {
+                        id: accountMode
+                        visible: text !== "" && text !== accountHeading.text && (CodexService.account?.type !== "chatgpt" || CodexService.provider != null)
+                        text: CodexService.account?.email && CodexService.provider ? CodexService.provider.name : accountInfo.type
+                        font.pixelSize: 12
+                        color: Theme.textSecondary
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: CodexService.provider?.address ?? ""
+                        wrapMode: Text.WrapAnywhere
+                        font.pixelSize: 12
+                        color: Theme.textSecondary
+                    }
+                }
+
+                Separator {
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    visible: (CodexService.account != null || CodexService.provider != null) && (root.waiting || root.windows.some(Boolean))
+                }
+
+                Repeater {
+                    model: CodexService.waiting
+
+                    delegate: RowLayout {
+                        id: waitingThread
+                        Layout.leftMargin: 10
+                        Layout.rightMargin: 10
+                        Layout.topMargin: 4
+                        Layout.bottomMargin: 4
+                        required property var modelData
+
+                        spacing: 8
                         Text {
-                            id: plan
-                            text: (CodexService.account?.planType ?? "").replace(/_/g, " ")
-                            font.capitalization: Font.Capitalize
+                            Layout.fillWidth: true
+                            text: waitingThread.modelData.title
+                            elide: Text.ElideRight
                             font.pixelSize: 12
-                            color: Theme.accent
+                            color: Theme.textPrimary
+                        }
+                        Text {
+                            text: "Waiting for " + waitingThread.modelData.reasons.join(" & ")
+                            font.pixelSize: 12
+                            color: Theme.warning
                         }
                     }
                 }
 
-                Text {
-                    id: accountMode
-                    visible: text !== "" && text !== accountHeading.text && (CodexService.account?.type !== "chatgpt" || CodexService.provider != null)
-                    text: CodexService.account?.email && CodexService.provider ? CodexService.provider.name : accountInfo.type
-                    font.pixelSize: 12
-                    color: Theme.textSecondary
+                Separator {
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    visible: root.waiting && root.windows.some(Boolean)
                 }
+
                 Text {
                     Layout.fillWidth: true
                     visible: text !== ""
-                    text: CodexService.provider?.address ?? ""
-                    wrapMode: Text.WrapAnywhere
-                    font.pixelSize: 12
-                    color: Theme.textSecondary
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    text: CodexService.error
+                    color: Theme.warning
+                    wrapMode: Text.Wrap
                 }
-            }
 
-            Separator {
-                visible: (CodexService.account != null || CodexService.provider != null) && (root.waiting || root.windows.some(Boolean))
-            }
+                Repeater {
+                    model: root.windows.filter(Boolean)
 
-            Repeater {
-                model: CodexService.waiting
+                    delegate: UsageRow {
+                        id: detail
+                        required property int index
+                        required property var modelData
 
-                delegate: RowLayout {
-                    id: waitingThread
-                    required property var modelData
+                        text: `${root.windowLabel(modelData)} limit`
+                        valueText: `${root.remaining(modelData)} left`
+                        valueColor: modelData.usedPercent >= 100 ? Theme.critical : Theme.textSecondary
+                        onClicked: popup.detailIndex = index
 
-                    spacing: 8
-                    Text {
-                        Layout.fillWidth: true
-                        text: waitingThread.modelData.title
-                        elide: Text.ElideRight
-                        font.pixelSize: 12
-                        color: Theme.textPrimary
-                    }
-                    Text {
-                        text: "Waiting for " + waitingThread.modelData.reasons.join(" & ")
-                        font.pixelSize: 12
-                        color: Theme.warning
-                    }
-                }
-            }
+                        ProgressBar {
+                            value: 1 - detail.modelData.usedPercent / 100
+                            level: root.meterLevel(detail.modelData)
+                            segments: detail.modelData.windowDurationMins === 10080 ? 7 : 1
+                            tickPosition: root.resetFraction(detail.modelData)
+                            tickOverhang: 3
+                        }
 
-            Separator {
-                visible: root.waiting && root.windows.some(Boolean)
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: CodexService.error
-                color: Theme.warning
-                wrapMode: Text.Wrap
-            }
-
-            Repeater {
-                model: root.windows.filter(Boolean)
-
-                delegate: ColumnLayout {
-                    id: detail
-                    required property int index
-                    required property var modelData
-
-                    Layout.topMargin: index > 0 ? 3 : 0
-                    spacing: 6
-                    Text {
-                        text: `${root.windowLabel(detail.modelData)} limit`
-                        font.weight: Font.Medium
-                        color: Theme.textPrimary
-                    }
-
-                    RowLayout {
                         Text {
                             Layout.fillWidth: true
                             text: root.resetText(detail.modelData)
                             font.pixelSize: 12
                             color: Theme.textSecondary
+                            wrapMode: Text.Wrap
                         }
-                        Text {
-                            text: `${root.remaining(detail.modelData)} left`
-                            font.pixelSize: 12
-                            color: detail.modelData.usedPercent >= 100 ? Theme.critical : Theme.textSecondary
-                        }
-                    }
-
-                    ProgressBar {
-                        value: 1 - detail.modelData.usedPercent / 100
-                        level: root.meterLevel(detail.modelData)
-                        segments: detail.modelData.windowDurationMins === 10080 ? 7 : 1
-                        tickPosition: root.resetFraction(detail.modelData)
-                        tickOverhang: 3
                     }
                 }
-            }
 
-            Separator {
-                visible: resetSection.visible && root.windows.some(Boolean)
-            }
+                Separator {
+                    Layout.leftMargin: 10
+                    Layout.rightMargin: 10
+                    visible: resetSection.visible && root.windows.some(Boolean)
+                }
 
-            ResetCreditsSection {
-                id: resetSection
-                now: root.now
-                expiryLevel: root.expiryLevel
-                opened: popup.visible
-            }
+                ResetCreditsSection {
+                    id: resetSection
+                    now: root.now
+                    expiryLevel: root.expiryLevel
+                    opened: popup.visible && !popup.details
+                }
 
-            RefreshControl {
-                Layout.alignment: Qt.AlignRight
-                updatedAt: CodexService.updatedAt
-                refreshing: CodexService.refreshing
-                enabled: CodexService.connected
-                onRefreshRequested: CodexService.refresh(true)
+                RefreshControl {
+                    Layout.alignment: Qt.AlignRight
+                    Layout.rightMargin: 4
+                    updatedAt: CodexService.updatedAt
+                    refreshing: CodexService.refreshing
+                    enabled: CodexService.connected
+                    onRefreshRequested: CodexService.refresh(true)
+                }
             }
         }
     }

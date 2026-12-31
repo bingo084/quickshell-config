@@ -30,7 +30,7 @@ ColumnLayout {
                 }));
     }
     visible: CodexService.resetCredits != null
-    spacing: 12
+    spacing: 4
 
     onOpenedChanged: {
         if (!opened) {
@@ -47,38 +47,14 @@ ColumnLayout {
         }
     }
 
-    Button {
-        Layout.fillWidth: true
-        Layout.leftMargin: -4
-        Layout.rightMargin: -4
-        implicitHeight: 26
-        padding: 4
-        radius: 4
+    UsageRow {
+        text: "Usage limit resets"
+        valueText: `${CodexService.resetCredits?.availableCount ?? 0} available`
+        valueColor: Theme.levelColor(resetSection.expiryLevel, Theme.textSecondary)
+        expanded: resetSection.expanded
         opacity: 1
         enabled: CodexService.availableResetCredits.length > 0
         onClicked: resetSection.expanded = !resetSection.expanded
-
-        contentItem: RowLayout {
-            spacing: 6
-            Text {
-                Layout.fillWidth: true
-                text: "Usage limit resets"
-                font.pixelSize: 12
-                font.weight: Font.Medium
-                color: Theme.textPrimary
-            }
-            Text {
-                text: `${CodexService.resetCredits?.availableCount ?? 0} available`
-                font.pixelSize: 12
-                color: Theme.levelColor(resetSection.expiryLevel, Theme.textSecondary)
-            }
-            Icon {
-                implicitSize: 12
-                visible: CodexService.availableResetCredits.length > 0
-                color: Theme.textSecondary
-                name: resetSection.expanded ? "pan-down-symbolic" : "pan-end-symbolic"
-            }
-        }
     }
 
     Repeater {
@@ -92,7 +68,10 @@ ColumnLayout {
             spacing: 0
             Text {
                 Layout.fillWidth: true
-                Layout.bottomMargin: 6
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                Layout.topMargin: 4
+                Layout.bottomMargin: 2
                 visible: text !== ""
                 text: creditGroup.modelData.title
                 font.pixelSize: 12
@@ -112,30 +91,17 @@ ColumnLayout {
 
                     spacing: 6
 
-                    Button {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: -4
-                        Layout.rightMargin: -4
-                        padding: 4
+                    UsageRow {
+                        text: creditRow.modelData.expiresAt == null ? "No expiration" : "Expires " + Qt.formatDateTime(new Date(creditRow.modelData.expiresAt * 1000), ClockService.dateTimeFormat)
+                        font.pixelSize: 12
+                        font.weight: Font.Normal
+                        labelColor: Theme.levelColor(creditRow.expiryLevel, Theme.textSecondary)
+                        expanded: creditRow.confirming
                         enabled: !CodexService.resetting
                         onClicked: {
                             if (!creditRow.confirming)
                                 CodexService.resetResult = null;
                             resetSection.selectedId = creditRow.confirming ? "" : creditRow.modelData.id;
-                        }
-
-                        contentItem: RowLayout {
-                            Text {
-                                Layout.fillWidth: true
-                                text: creditRow.modelData.expiresAt == null ? "No expiration" : "Expires " + Qt.formatDateTime(new Date(creditRow.modelData.expiresAt * 1000), ClockService.dateTimeFormat)
-                                font.pixelSize: 12
-                                color: Theme.levelColor(creditRow.expiryLevel, Theme.textSecondary)
-                            }
-                            Icon {
-                                implicitSize: 12
-                                name: creditRow.confirming ? "pan-down-symbolic" : "pan-end-symbolic"
-                                color: Theme.textSecondary
-                            }
                         }
                     }
 
@@ -197,6 +163,8 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
+        Layout.leftMargin: 10
+        Layout.rightMargin: 10
         visible: CodexService.resetResult != null
         text: CodexService.resetResult?.error ?? ({
                 reset: "Usage limits reset.",
