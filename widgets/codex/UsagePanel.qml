@@ -30,24 +30,16 @@ Flickable {
     readonly property bool realtime: live && !chart.range
     readonly property real periodReset: periods[page]?.reset ?? 0
     onPeriodResetChanged: {
-        chart.range = null;
+        chart.clearSelection();
         ranking.expanded = "";
         ranking.all = false;
         contentY = originY;
     }
-    readonly property var recordPeak: {
-        let best = null;
-        for (let i = Math.max(0, page - 10); i < page; ++i) {
-            const peak = History.peak(History.smooth(periods[i].points));
-            if (peak && (!best || peak.drop > best.drop))
-                best = peak;
-        }
-        return best;
-    }
+    readonly property var recordPeak: History.priorPeak(periods, page)
     readonly property var comparison: History.comparison(periods, page, last, weekly)
     readonly property var alerts: {
         const list = [];
-        const peak = chart.range ? History.peak(chart.plotted.filter(p => p.time >= chart.range[0].time && p.time <= chart.range[1].time)) : live ? (weekly ? null : recent) : chart.high;
+        const peak = chart.range ? chart.selectionPeak : live ? (weekly ? null : recent) : chart.high;
         if (peak?.drop >= 5)
             list.push(peak.drop + "% used within 15m");
         if (tokens.peak >= 100000)
@@ -65,20 +57,17 @@ Flickable {
             list.push(activity.syncing ? "Syncing local logs…" : "Local logs incomplete");
         if (!tokens.calls && recent?.drop > 0 && (!weekly || !realtime))
             list.push("Quota fell without local calls");
-        if (chart.range && chart.bars.some(b => b.partial && b.end.time > chart.range[0].time && b.start.time < chart.range[1].time))
+        if (chart.selectionHasGap)
             list.push("Quota sampling gap");
         return list;
     }
-    readonly property var recent: chart.range ? History.summary(chart.range) : live ? History.recent(points, weekly ? 1440 : 15) : History.summary(points)
+    readonly property var recent: History.quotaSummary(points, chart.range, live, weekly)
     readonly property var tokens: {
-        if (chart.range)
-            return activity.usage(chart.range[0].time, chart.range[1].time);
-        if (!live && points.length)
-            return activity.usage(points[0].time - 1, points[points.length - 1].time);
-        const end = Math.max(now.getTime(), Date.now());
-        return activity.usage(end - 15 * 60000, end);
+        const end = live && !chart.activitySelection ? Math.max(now.getTime(), Date.now()) : 0;
+        const bounds = History.activityRange(points, chart.activitySelection, live, end);
+        return activity.usage(bounds[0], bounds[1]);
     }
-    readonly property bool stable: !!recent && recent.drop >= 0 && (!realtime || (recent.elapsed >= (weekly ? 60 : 2) && recent.drop > 0 && now.getTime() - recent.end.time < 12 * 60000))
+    readonly property bool stable: History.hasPace(recent, realtime, weekly, now.getTime())
     readonly property string estimate: {
         if (!stable || !recent)
             return "—";
@@ -114,7 +103,7 @@ Flickable {
             Layout.fillWidth: false
             Layout.preferredWidth: 190
             visible: root.windows.length > 1
-            model: root.windows.map(w => ({ text: w.windowDurationMins === 300 ? "5-hour" : w.windowDurationMins === 10080 ? "Weekly" : w.windowDurationMins + "m" }))
+            model: root.windows.map(w => ({ text: History.windowLabel(w.windowDurationMins) }))
             currentIndex: root.selected
             onActivated: index => root.selected = index
         }
@@ -182,7 +171,7 @@ Flickable {
         Button {
             enabled: !!chart.range
             text: "Clear selection"
-            onClicked: chart.range = null
+            onClicked: chart.clearSelection()
         }
     }
 

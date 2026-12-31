@@ -15,7 +15,35 @@ Rectangle {
     readonly property real span: Math.max(1, (last?.time ?? 0) - (first?.time ?? 0))
     readonly property string format: first && last && new Date(first.time).toDateString() !== new Date(last.time).toDateString() ? "MM/dd hh:mm" : span < 60000 ? "hh:mm:ss" : "hh:mm"
     property var range: null
-    readonly property int interval: span > 216000000 ? 180 : span > 86400000 ? 60 : span > 21600000 ? 30 : 5
+    // Keep painting every move, but sample the selection for synchronous SQL.
+    property var activitySelection: null
+    onRangeChanged: {
+        if (!range || !pointer.start)
+            flushSelection();
+        else if (!sample.running)
+            sample.start();
+    }
+
+    Timer {
+        id: sample
+        interval: 50
+        onTriggered: root.flushSelection()
+    }
+
+    function flushSelection() {
+        sample.stop();
+        if (activitySelection !== range)
+            activitySelection = range;
+    }
+
+    function clearSelection() {
+        pointer.start = null;
+        range = null;
+    }
+
+    readonly property int interval: History.bucketMinutes(span)
+    readonly property var selectionPeak: range ? History.peak(plotted.filter(p => p.time >= range[0].time && p.time <= range[1].time)) : null
+    readonly property bool selectionHasGap: !!range && bars.some(b => b.partial && b.end.time > range[0].time && b.start.time < range[1].time)
     readonly property var bars: History.buckets(plotted, interval)
     readonly property var high: History.peak(plotted)
     readonly property var hovered: barMouse.containsMouse ? bucketAt(barMouse.mouseX) : null
@@ -32,7 +60,7 @@ Rectangle {
         if (!last || graph.width <= 0)
             return null;
         const time = last.time - (1 - x / graph.width) * span;
-        return plotted.reduce((a, b) => Math.abs(a.time - time) < Math.abs(b.time - time) ? a : b);
+        return History.nearest(plotted, time);
     }
 
     function select(a, b) {
@@ -40,7 +68,9 @@ Rectangle {
             range = null;
             return;
         }
-        range = a.time < b.time ? [a, b] : [b, a];
+        const next = a.time < b.time ? [a, b] : [b, a];
+        if (!range || range[0] !== next[0] || range[1] !== next[1])
+            range = next;
     }
 
     Layout.fillWidth: true
@@ -50,7 +80,7 @@ Rectangle {
     border.color: Theme.cardBorder
 
     function xFor(point) {
-        return (1 - (last.time - point.time) / span) * graph.width;
+        return last ? (1 - (last.time - point.time) / span) * graph.width : 0;
     }
 
     function yFor(point) {
@@ -139,11 +169,16 @@ Rectangle {
                 root.range = null;
             }
             onPositionChanged: mouse => {
-                if (pressed)
+                if (pressed && start)
                     root.select(start, root.nearest(mouse.x));
             }
-            onReleased: mouse => root.select(start, root.nearest(mouse.x))
-            onCanceled: root.range = null
+            onReleased: mouse => {
+                if (start)
+                    root.select(start, root.nearest(mouse.x));
+                start = null;
+                root.flushSelection();
+            }
+            onCanceled: root.clearSelection()
         }
 
         Rectangle {
@@ -261,7 +296,7 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 9
         Repeater {
-            model: root.range ?? (root.selected ? [root.selected] : root.points.length > 1 ? [root.first, root.last] : [])
+            model: root.range ?? (root.selected ? [root.selected] : root.points.length > 1 && root.first && root.last ? [root.first, root.last] : [])
             delegate: Text {
                 required property int index
                 required property var modelData
