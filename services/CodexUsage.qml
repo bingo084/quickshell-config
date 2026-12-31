@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.LocalStorage
 import Quickshell
+import Quickshell.Io
+import "QuotaHistory.mjs" as History
 import qs.services
 
 QtObject {
@@ -10,10 +12,11 @@ QtObject {
     required property real weeklyReset
     property int revision: 0
     property var names: ({})
-    property var archive: ({})
+    property var history: ({})
     property bool syncing: false
+    property bool syncFailed: false
     property bool partial: true
-    property real checkedAt: 0
+    property var archiveCache: null
     property string file
     readonly property var database: {
         const db = LocalStorage.openDatabaseSync("codex-activity", "1.0", "Codex activity", 10000000);
@@ -33,13 +36,14 @@ QtObject {
 
     onOwnerChanged: {
         names = {};
-        archive = {};
-        checkedAt = 0;
+        if (history.owner)
+            history = {};
+        archiveCache = null;
         partial = true;
         Qt.callLater(sync);
     }
     onWeeklyResetChanged: {
-        if (!checkedAt)
+        if (!archiveCache)
             Qt.callLater(sync);
     }
 
@@ -60,12 +64,19 @@ QtObject {
             if (account !== owner)
                 return;
             const data = JSON.parse(result.stdout);
-            names = data.names;
-            archive = data.archive;
+            const refreshAll = !archiveCache || syncFailed;
+            syncFailed = false;
+            const keys = Object.keys(data.names);
+            if (keys.length !== Object.keys(names).length || keys.some(key => names[key] !== data.names[key]))
+                names = data.names;
             partial = data.partial;
-            checkedAt = Date.now();
-            revision++;
+            if (refreshAll || data.readingsChanged)
+                archiveCache = {};
+            if (refreshAll || data.usageChanged)
+                revision++;
         }).catch(error => {
+            // Earlier log transactions may already have committed.
+            syncFailed = true;
             partial = true;
             console.warn("Codex usage sync failed:", error);
         }).then(() => {
@@ -75,16 +86,69 @@ QtObject {
         });
     }
 
-    function record(params) {
+    readonly property FileView historyFile: FileView {
+        path: Quickshell.statePath("codex-usage.json")
+        blockLoading: true
+        printErrors: false
+        onSaveFailed: error => console.warn("Could not save Codex usage:", FileViewError.toString(error))
+    }
+
+    function recordQuota(rateLimits) {
+        if (!rateLimits || !owner)
+            return;
+        let previous = history;
+        if (!previous.owner) {
+            try {
+                previous = JSON.parse(historyFile.text() || "{}");
+            } catch (error) {
+                console.warn("Could not read Codex usage:", error);
+            }
+        }
+        const next = History.record(previous, owner, rateLimits, Date.now());
+        if (next !== history)
+            history = next;
+        if (next !== previous)
+            historyFile.setText(JSON.stringify(next));
+    }
+
+    // Keep one grouping per window. History.record replaces only changed arrays.
+    function periods(minutes) {
+        const live = history[minutes];
+        if (!owner || !archiveCache || !minutes)
+            return History.periods(live ?? []);
+        if (!archiveCache[minutes])
+            archiveCache[minutes] = { points: readings(minutes) };
+        const entry = archiveCache[minutes];
+        if (!entry.groups || entry.live !== live) {
+            entry.live = live;
+            entry.groups = History.periods(History.combine(live ?? [], entry.points));
+        }
+        return entry.groups;
+    }
+
+    function readings(minutes) {
+        const points = [];
+        database.readTransaction(tx => {
+            const rows = tx.executeSql("SELECT time, remaining AS 'left', reset FROM readings WHERE owner=? AND minutes=? ORDER BY time", [owner, minutes]).rows;
+            for (let i = 0; i < rows.length; ++i)
+                points.push(rows.item(i));
+        });
+        return points;
+    }
+
+    function recordTokens(params) {
         const { last, total } = params.tokenUsage;
         if (!owner || !last.totalTokens)
             return;
         const key = Qt.md5(params.threadId + ":" + total.totalTokens);
         try {
+            let inserted = false;
             database.transaction(tx => {
-                tx.executeSql("INSERT OR IGNORE INTO calls (owner,id,time,input,cached,output,thread) VALUES (?, ?, ?, ?, ?, ?, ?)", [owner, key, Date.now(), last.inputTokens, last.cachedInputTokens, last.outputTokens, Qt.md5(params.threadId)]);
+                const result = tx.executeSql("INSERT OR IGNORE INTO calls (owner,id,time,input,cached,output,thread) VALUES (?, ?, ?, ?, ?, ?, ?)", [owner, key, Date.now(), last.inputTokens, last.cachedInputTokens, last.outputTokens, Qt.md5(params.threadId)]);
+                inserted = result.rowsAffected > 0;
             });
-            revision++;
+            if (inserted)
+                revision++;
         } catch (error) {
             partial = true;
             console.warn("Could not save Codex token usage:", error);

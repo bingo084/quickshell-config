@@ -9,7 +9,6 @@ import "../../services/QuotaHistory.mjs" as History
 Flickable {
     id: root
     required property var windows
-    required property var history
     required property var activity
     required property date now
     signal back()
@@ -20,7 +19,7 @@ Flickable {
     readonly property bool weekly: minutes === 10080
     property real viewedReset: 0
     onMinutesChanged: viewedReset = 0
-    readonly property var periods: History.periods(History.combine(history[minutes] ?? [], activity.archive[minutes]))
+    readonly property var periods: activity.periods(minutes)
     readonly property int page: {
         const index = periods.findIndex(p => p.reset === viewedReset);
         return index < 0 ? periods.length - 1 : index;

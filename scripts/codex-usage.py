@@ -56,8 +56,7 @@ def read_log(path, since, resume, plan):
         return key(creator), key(thread), events, (stream.tell(), model, previous)
 
 
-def sync(db, home, owner, plan, reset):
-    since = int(time.time() * 1000) - 30 * 86400000
+def prepare(db, since, changed):
     db.executescript("""
         CREATE TABLE IF NOT EXISTS sources (owner TEXT PRIMARY KEY, creator TEXT, updated INTEGER);
         CREATE TABLE IF NOT EXISTS offsets (owner TEXT, thread TEXT, pos INTEGER, model TEXT, total INTEGER,
@@ -70,7 +69,75 @@ def sync(db, home, owner, plan, reset):
         for table in ("sources", "offsets"):
             db.execute(f"DELETE FROM {table} WHERE updated < ?", (since,))
         for table in ("compactions", "readings", "calls"):
-            db.execute(f"DELETE FROM {table} WHERE time < ?", (since,))
+            if db.execute(f"DELETE FROM {table} WHERE time < ?", (since,)).rowcount:
+                changed.add(table)
+
+
+def matches_account(db, owner, reset, events):
+    # Only identify the creator from a current window or an observed call.
+    for _, limits, call, _ in reversed(events):
+        week = ((limits or {}).get("secondary") or {}).get("resets_at")
+        if week and abs(week - reset) <= 10:
+            return True
+        if call and db.execute("SELECT 1 FROM calls WHERE owner=? AND id=?", (owner, call[0])).fetchone():
+            return True
+    return False
+
+
+def save_log(db, owner, creator, thread, events, cursor, mtime, changed):
+    # Commit the cursor and the events it covers in the same transaction.
+    latest = {}
+    with db:
+        for stamp, limits, call, model in events:
+            if limits is None:
+                if db.execute("INSERT OR IGNORE INTO compactions VALUES (?,?,?)", (owner, thread, stamp)).rowcount:
+                    changed.add("compactions")
+                continue
+            if call:
+                ident, inputs, cached, outputs = call
+                result = db.execute("""INSERT INTO calls (owner,id,time,input,cached,output,thread,model)
+                    VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET
+                    thread=excluded.thread, model=excluded.model
+                    WHERE calls.thread IS NOT excluded.thread OR calls.model IS NOT excluded.model""",
+                    (owner, ident, stamp, inputs, cached, outputs, thread, model))
+                if result.rowcount:
+                    changed.add("calls")
+            for name in ("primary", "secondary"):
+                w = limits.get(name)
+                if w and w.get("resets_at") and w["resets_at"] * 1000 >= stamp:
+                    last = latest.get(name)
+                    if last and last[1] == w["used_percent"] and abs(last[2] - w["resets_at"]) <= 10 and stamp - last[0] < 240000:
+                        continue
+                    latest[name] = stamp, w["used_percent"], w["resets_at"]
+                    row = (owner, stamp, w["window_minutes"], 100 - w["used_percent"], w["resets_at"])
+                    if db.execute("INSERT OR IGNORE INTO readings VALUES (?,?,?,?,?)", row).rowcount:
+                        changed.add("readings")
+        db.execute("INSERT OR REPLACE INTO offsets VALUES (?,?,?,?,?,?)", (owner, thread, *cursor, int(mtime * 1000)))
+        db.execute("INSERT OR REPLACE INTO sources VALUES (?,?,?)", (owner, creator, int(time.time() * 1000)))
+
+
+def session_names(home, offsets):
+    # Resolve names at runtime. Do not copy prompts or titles into the database.
+    names = {}
+    index = home / "session_index.jsonl"
+    if not index.exists():
+        return names
+    with index.open() as stream:
+        for line in stream:
+            try:
+                row = json.loads(line)
+                ident = key(row["id"])
+                if ident in offsets:
+                    names[ident] = row["thread_name"][:80]
+            except (ValueError, KeyError, TypeError):
+                continue
+    return names
+
+
+def sync(db, home, owner, plan, reset):
+    since = int(time.time() * 1000) - 30 * 86400000
+    changed = set()
+    prepare(db, since, changed)
     source = db.execute("SELECT creator FROM sources WHERE owner=?", (owner,)).fetchone()
     creator = source[0] if source else None
     offsets = {row[0]: row[1:] for row in db.execute("SELECT thread,pos,model,total FROM offsets WHERE owner=?", (owner,))}
@@ -95,60 +162,14 @@ def sync(db, home, owner, plan, reset):
         if not result:
             continue
         user, thread, events, cursor = result
-        if not creator:
-            # Require an observed call or a matching current weekly window before
-            # associating an account with the creator recorded in older logs.
-            for _, limits, call, _ in reversed(events):
-                week = ((limits or {}).get("secondary") or {}).get("resets_at")
-                if (week and abs(week - reset) <= 10) or (call and db.execute(
-                    "SELECT 1 FROM calls WHERE owner=? AND id=?", (owner, call[0])).fetchone()):
-                    creator = user
-                    break
-        if user != creator:
-            continue
-        latest = {}
-        with db:
-            for stamp, limits, call, model in events:
-                if limits is None:
-                    db.execute("INSERT OR IGNORE INTO compactions VALUES (?,?,?)", (owner, thread, stamp))
-                    continue
-                if call:
-                    ident, inputs, cached, outputs = call
-                    db.execute("""INSERT INTO calls (owner,id,time,input,cached,output,thread,model)
-                        VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET
-                        thread=excluded.thread, model=excluded.model""",
-                        (owner, ident, stamp, inputs, cached, outputs, thread, model))
-                for name in ("primary", "secondary"):
-                    w = limits.get(name)
-                    if w and w.get("resets_at") and w["resets_at"] * 1000 >= stamp:
-                        last = latest.get(name)
-                        if last and last[1] == w["used_percent"] and abs(last[2] - w["resets_at"]) <= 10 and stamp - last[0] < 240000:
-                            continue
-                        latest[name] = stamp, w["used_percent"], w["resets_at"]
-                        db.execute("INSERT OR IGNORE INTO readings VALUES (?,?,?,?,?)",
-                                   (owner, stamp, w["window_minutes"], 100 - w["used_percent"], w["resets_at"]))
-            db.execute("INSERT OR REPLACE INTO offsets VALUES (?,?,?,?,?,?)", (owner, thread, *cursor, int(mtime * 1000)))
-            db.execute("INSERT OR REPLACE INTO sources VALUES (?,?,?)", (owner, creator, int(time.time() * 1000)))
-        offsets[thread] = cursor
+        if not creator and matches_account(db, owner, reset, events):
+            creator = user
+        if user == creator:
+            save_log(db, owner, creator, thread, events, cursor, mtime, changed)
+            offsets[thread] = cursor
 
-    # Resolve names at runtime. Do not copy prompts or titles into the database.
-    names = {}
-    index = home / "session_index.jsonl"
-    if index.exists():
-        for line in index.open():
-            try:
-                row = json.loads(line)
-                ident = key(row["id"])
-                if ident in offsets:
-                    names[ident] = row["thread_name"][:80]
-            except (ValueError, KeyError, TypeError):
-                continue
-    # Return earlier snapshots for the chart, leaving the live JSON history intact.
-    archive = {}
-    for stamp, minutes, left, reset_at in db.execute(
-            "SELECT time,minutes,remaining,reset FROM readings WHERE owner=? ORDER BY time", (owner,)):
-        archive.setdefault(minutes, []).append(dict(time=stamp, left=left, reset=reset_at))
-    return dict(names=names, archive=archive, partial=bool(skipped or not creator))
+    return dict(names=session_names(home, offsets), partial=bool(skipped or not creator),
+                readingsChanged="readings" in changed, usageChanged=bool(changed & {"calls", "compactions"}))
 
 
 if __name__ == "__main__":

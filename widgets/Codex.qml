@@ -15,7 +15,7 @@ BarButton {
     property date now: new Date()
     readonly property var windows: [CodexService.rateLimits?.primary, CodexService.rateLimits?.secondary]
     onWindowsChanged: root.now = new Date()
-    readonly property real drop: root.windows.some(w => w?.windowDurationMins === 300) ? History.barDrop(CodexService.quotaHistory[300] ?? [], root.now.getTime()) : 0
+    readonly property real drop: root.windows.some(w => w?.windowDurationMins === 300) ? History.barDrop(CodexService.activity.history[300] ?? [], root.now.getTime()) : 0
     readonly property bool waiting: CodexService.waiting.length > 0
     readonly property int expiryLevel: Math.max(0, ...CodexService.availableResetCredits.map(credit => Credits.expiryLevel(credit, root.now)))
 
@@ -180,7 +180,6 @@ BarButton {
                 sourceComponent: UsagePanel {
                     maximumHeight: popup.availableHeight
                     windows: root.windows.filter(Boolean)
-                    history: CodexService.quotaHistory
                     activity: CodexService.activity
                     now: root.now
                     selected: Math.max(0, popup.detailIndex)

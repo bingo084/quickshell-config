@@ -4,20 +4,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.components
-import "QuotaHistory.mjs" as History
 
 Singleton {
     id: root
     property var rateLimits
     onRateLimitsChanged: {
         quotaReset.schedule();
-        recordQuota();
+        activity.recordQuota(rateLimits);
     }
-    property var quotaHistory: ({})
-    readonly property alias activity: tokenHistory
-
-    TokenHistory {
-        id: tokenHistory
+    readonly property CodexUsage activity: CodexUsage {
         plan: root.account?.planType ?? ""
         weeklyReset: root.rateLimits?.secondary?.resetsAt ?? 0
         owner: root.account?.email ? Qt.md5(JSON.stringify([root.account.email, root.account.planType, root.rateLimits?.limitId ?? "codex"])) : ""
@@ -48,33 +43,6 @@ Singleton {
         property var resetKeys: ({})
         property int quotaRequest: 0
         property bool accountReadFailed: false
-    }
-
-    FileView {
-        id: historyFile
-        path: Quickshell.statePath("codex-usage.json")
-        blockLoading: true
-        printErrors: false
-        onSaveFailed: error => console.warn("Could not save Codex usage:", FileViewError.toString(error))
-    }
-
-    function recordQuota() {
-        if (!rateLimits || !account?.email)
-            return;
-        const owner = tokenHistory.owner;
-        let history = quotaHistory;
-        if (!history.owner) {
-            try {
-                history = JSON.parse(historyFile.text() || "{}");
-            } catch (error) {
-                console.warn("Could not read Codex usage:", error);
-            }
-        }
-        history = History.record(history, owner, rateLimits, Date.now());
-        if (history !== quotaHistory) {
-            quotaHistory = history;
-            historyFile.setText(JSON.stringify(history));
-        }
     }
 
     function request(method, params = {}) {
@@ -295,7 +263,7 @@ Singleton {
             }
         case "thread/tokenUsage/updated":
             if (account?.type === "chatgpt")
-                tokenHistory.record(params);
+                activity.recordTokens(params);
             break;
         case "thread/started":
             updateThread(params.thread);
@@ -396,7 +364,6 @@ Singleton {
             if (account?.email !== result.account?.email || account?.planType !== result.account?.planType) {
                 rateLimits = null;
                 resetCredits = null;
-                quotaHistory = {};
                 state.quotaRequest = 0;
             }
             account = result.account;
