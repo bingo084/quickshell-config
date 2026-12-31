@@ -13,7 +13,8 @@ Flickable {
     required property date now
     signal back()
 
-    property int selected: 0
+    required property int selected
+    signal windowSelected(int index)
     readonly property var current: windows[selected] ?? windows[0]
     readonly property int minutes: current?.windowDurationMins ?? 0
     readonly property bool weekly: minutes === 10080
@@ -104,8 +105,9 @@ Flickable {
             Layout.preferredWidth: 190
             visible: root.windows.length > 1
             model: root.windows.map(w => ({ text: History.windowLabel(w.windowDurationMins) }))
-            currentIndex: root.selected
-            onActivated: index => root.selected = index
+            // The button delegates may still be loading during preloading.
+            currentIndex: visible ? root.selected : -1
+            onActivated: index => root.windowSelected(index)
         }
     }
 

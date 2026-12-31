@@ -114,6 +114,7 @@ Rectangle {
         anchors.bottomMargin: 114
         onLineChanged: requestPaint()
         onGridChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         onPaint: {
@@ -222,6 +223,7 @@ Rectangle {
         readonly property color critical: Theme.critical
         readonly property color track: Theme.trackBackground
         onValuesChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
         onWidthChanged: requestPaint()
         onNormalChanged: requestPaint()
         onWarningChanged: requestPaint()
